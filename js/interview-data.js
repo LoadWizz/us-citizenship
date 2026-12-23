@@ -46,7 +46,7 @@ const INTERVIEW_FLOW = [
   {
     step: 7, title: "Yurttaşlık Testi (Civics) — 20 Soru", critical: true,
     en: "\"What is the supreme law of the land?\" ...",
-    tr: "2025 kuralları: memur 128 soruluk havuzdan 20 soru sorar, 12 doğru = geçer. Test SÖZLÜdür. 12 doğruya ulaşınca veya 9 yanlış olunca test erken bitebilir.",
+    tr: "2025 kuralları: memur 128 sorudan 20 tanesini sorar, 12 doğru = geçer. Test SÖZLÜdür. 12 doğruya ulaşınca veya 9 yanlış olunca test erken bitebilir.",
     tips: ["Cevabı bilmiyorsan tahmin et — yanlış cevap ile boş cevap aynı sayılır.", "Kısa cevap ver; tek kelime/kalıp yeterli.", "Anlamadıysan: \"Could you repeat the question, please?\""]
   },
   {

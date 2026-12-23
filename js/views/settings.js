@@ -100,7 +100,7 @@ const SettingsView = {
             h("option", { value: "en", selected: s.langMode === "en" }, "🇺🇸 Yalnız İngilizce")),
           h("div", { class: "small muted" }, "Deneme sınavı ve konuların son sınavı her zaman İngilizcedir.")),
         numField("newPerDay", "Günlük yeni soru sayısı", 3, 40),
-        toggleField("autoTTS", "Soruları otomatik sesli oku", "Memur simülasyonu — kart açılınca soru okunur"),
+        toggleField("autoTTS", "Soruları otomatik sesli oku", "Soru açılınca sesli okunur"),
         h("label", { class: "field" },
           h("span", { class: "field-label" }, `İngilizce konuşma hızı: ${s.ttsRate.toFixed(2)}`),
           h("input", {

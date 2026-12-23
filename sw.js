@@ -4,7 +4,8 @@
  * ========================================================================= */
 "use strict";
 
-const CACHE = "us-citizenship-v16";
+const VERSION = "v17";
+const CACHE = "us-citizenship-" + VERSION;
 
 const ASSETS = [
   "./",
@@ -56,7 +57,15 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  /* Dosyalar tarayıcının eski kopyasından DEĞİL ağdan alınır (?sürüm + reload);
+   * yoksa yeni sürümün içine 10 dakikalık eski dosyalar karışabiliyordu. */
+  e.waitUntil(
+    caches.open(CACHE).then((c) => Promise.all(ASSETS.map(async (a) => {
+      const res = await fetch(a + "?" + VERSION, { cache: "reload" });
+      if (!res.ok) throw new Error(a + ": " + res.status);
+      await c.put(a, res);
+    }))).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {

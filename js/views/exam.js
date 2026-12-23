@@ -16,7 +16,7 @@ const ExamView = {
     root.appendChild(h("div", { class: "page" },
       h("h1", {}, "🎓 Deneme Sınavı"),
       h("div", { class: "card" },
-        h("p", {}, h("b", {}, "2025 kuralları:"), " Görevli memur sınavda 128 soruluk havuzdan sözlü olarak 20 soru sorar."),
+        h("p", {}, h("b", {}, "2025 kuralları:"), " Memur 128 sorudan 20'sini sözlü sorar."),
         h("ul", { class: "rules" },
           h("li", {}, h("b", {}, "12 doğru"), " cevap verirsen = sınavı başarıyla tamamladın."),
           h("li", {}, h("b", {}, "9 yanlış"), " cevap verirsen = sınavda başarısız oldun."),
@@ -164,7 +164,7 @@ const ExamView = {
         h("span", { class: "muted" }, "hedef: 12"),
         h("span", { class: "fail" }, `✗ ${s.wrong}`)),
       s.limitedPool && s.idx === 0 ? h("div", { class: "badge badge-warn" },
-        "Ücretsiz sürümde sorular yalnız açık konulardan gelir — tam 128'lik havuz Premium'da") : null,
+        "Ücretsiz sürümde sorular yalnız açık konulardan gelir. 128 sorunun hepsi Premium'da") : null,
       h("div", { class: "card qcard" },
         h("div", { class: "qtext", lang: "en" }, this.kara.el),
         status),
@@ -307,7 +307,7 @@ const ExamView = {
           total < 20 ? ` (${total} soruda erken bitti)` : ""),
         h("p", { class: "small" }, passed
           ? "Gerçek sınavda da bu performans yeter. Tempoyu koru!"
-          : "12 doğruya ulaşman gerekiyor. Yanlışların çalışma kuyruğuna eklendi.")),
+          : "12 doğruya ulaşman gerekiyor. Yanlışlarını tekrar soracağız.")),
 
       h("div", { class: "card" },
         h("h3", {}, "Kategori dağılımı"),

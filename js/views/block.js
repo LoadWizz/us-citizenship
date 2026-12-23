@@ -301,7 +301,7 @@ const BlockTestView = {
         h("p", { class: "result-score" }, `${s.correct}/${total} doğru`,
           !this.isPractice ? ` · geçmek için ${need}` : ""),
         !this.isPractice && !ok ? h("p", { class: "small" },
-          `${need - s.correct} doğru daha gerekiyordu. Yanlışların çalışma kuyruğuna eklendi — kısa bir tekrar sonrası yeniden dene (sorular her seferinde karışır).`) : null,
+          `${need - s.correct} doğru daha gerekiyordu. Yanlışlarını tekrar soracağız. Biraz çalış, yeniden dene.`) : null,
         unlockedNext && nextBlock ? h("p", { class: "unlock-note" }, `🔓 Yeni konu açıldı: ${nextBlock.icon} ${nextBlock.name}`) : null,
         (ok && s.mode === "test" && App.isBilingual() && !sealedNow) ? h("p", { class: "small" },
           "Şimdi aynı soruları yalnız İngilizce cevapla. Bunu da geçince konu tamamlanır.") : null),

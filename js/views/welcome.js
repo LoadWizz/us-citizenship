@@ -19,7 +19,7 @@ const WelcomeView = {
       h("div", { class: "hero center", style: { marginTop: "24px" } },
         h("div", { class: "big-emoji" }, "🇺🇸"),
         h("h1", {}, "US Citizenship"),
-        h("p", { class: "sub" }, "2025 vatandaşlık sınavına hazırlan")),
+        h("p", { class: "sub" }, "Kolay öğrenmen için 128 resmî soru 12 konuya ayrıldı. Bir konuyu geçince sıradaki açılır.")),
 
       h("div", { class: "card" },
         h("h3", {}, "Nasıl çalışmak istersin?"),
