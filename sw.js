@@ -4,7 +4,7 @@
  * ========================================================================= */
 "use strict";
 
-const CACHE = "us-citizenship-v15";
+const CACHE = "us-citizenship-v16";
 
 const ASSETS = [
   "./",

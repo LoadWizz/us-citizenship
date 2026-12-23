@@ -40,7 +40,7 @@ const Coach = (() => {
       .slice(0, 15);
 
     const prevExams = (history || []).slice(-8).map(e => ({
-      tarih: e.date.slice(0, 10), tur: e.type || "mock", blok: e.blockName || null,
+      tarih: e.date.slice(0, 10), tur: e.type || "mock", konu: e.blockName || null,
       puan: `${e.score}/${e.total}`, gecti: e.passed
     }));
 
@@ -50,37 +50,37 @@ const Coach = (() => {
     const bloklar = (blockStates || []).map(st => {
       const b = BLOCKS.find(x => x.id === st.blockId);
       return {
-        blok: `${st.blockId}. ${b ? b.name : ""}`,
-        durum: st.status,
-        blokSinavi: st.bestTest ? `${st.bestTest.score}/${st.bestTest.total}` : null,
-        ingilizceMuhru: st.bestSeal ? `${st.bestSeal.score}/${st.bestSeal.total}` : null
+        konu: `${st.blockId}. ${b ? b.name : ""}`,
+        durum: { locked: "kilitli", learning: "çalışıyor", test_passed: "İngilizce sınavı kaldı", sealed: "tamamlandı" }[st.status],
+        konuSinavi: st.bestTest ? `${st.bestTest.score}/${st.bestTest.total}` : null,
+        ingilizceSinav: st.bestSeal ? `${st.bestSeal.score}/${st.bestSeal.total}` : null
       };
     });
 
     const summary = {
       dilModu: langMode === "bilingual" ? "Türkçe destekli (TR+EN)" : "Yalnız İngilizce",
       sonSinav: { tur: examResult.type || "mock", puan: `${examResult.score}/${examResult.total}`, gecti: examResult.passed, kategoriDagilimi: catStats, yanlisSorular: wrongOnes },
-      blokDurumlari: bloklar,
+      konuDurumlari: bloklar,
       gecmisSinavlar: prevExams,
       zayifKartlar: weakCards
     };
 
     const prompt =
-`Sen bir ABD vatandaşlık sınavı koçusun (2025 USCIS civics test: 128 soruluk havuz, mülakatta 20 soru, 12 doğru = geçer, test SÖZLÜ ve İNGİLİZCE). Öğrenci Türkçe konuşuyor, Chattanooga, Tennessee'de yaşıyor. Uygulamada 7 bloklu bir sistem var: her blok önce (varsa Türkçe destekli) blok sınavı, sonra SALT İNGİLİZCE "mühür" testiyle (%85 eşik) tamamlanır — çünkü gerçek mülakatta memur İngilizce sorar ve tekrar hakkı sınırlıdır.
+`Sen bir ABD vatandaşlık sınavı koçusun (2025 USCIS civics test: 128 soruluk havuz, mülakatta 20 soru, 12 doğru = geçer, test SÖZLÜ ve İNGİLİZCE). Öğrenci Türkçe konuşuyor, Chattanooga, Tennessee'de yaşıyor. Uygulamada 12 konu var: her konu önce (varsa Türkçe destekli) konu sınavı, sonra yalnız İngilizce sınavla (%85 eşik) tamamlanır — çünkü gerçek mülakatta memur İngilizce sorar ve tekrar hakkı sınırlıdır.
 
 Öğrencinin durumu:
 ${JSON.stringify(summary, null, 2)}
 
 KURALLARIN:
-1. NEDEN-SONUÇLU konuş: sadece "şurada zayıfsın" deme; "X oldu, bunun nedeni Y, gerçek mülakatta sonucu Z olur, bu yüzden şunu yap" kalıbını kullan. Örnek ton: "Blok 2'yi Türkçe destekle %90 geçtin ama İngilizce mühründe 12/18'de kaldın. Memur soruyu İngilizce soracak ve tekrar hakkın sınırlı; bu yüzden mühür için Blok 2'yi salt İngilizce tekrar etmeni öneriyorum."
-2. Bilingual öğrencide blok sınavı ile İngilizce mührü arasında puan farkı görürsen bunu MUTLAKA yorumla — bu, dil bariyerinin en net sinyalidir.
-3. Somut ol: hangi blok, hangi sorular, kaç gün, günde kaç dakika.
+1. NEDEN-SONUÇLU konuş: sadece "şurada zayıfsın" deme; "X oldu, bunun nedeni Y, gerçek mülakatta sonucu Z olur, bu yüzden şunu yap" kalıbını kullan. Örnek ton: "Kongre konusunu Türkçe destekle geçtin ama İngilizce sınavında 12/18'de kaldın. Memur soruyu İngilizce soracak ve tekrar hakkın sınırlı; bu yüzden Kongre konusunu İngilizce tekrar etmeni öneriyorum."
+2. Bilingual öğrencide konu sınavı ile İngilizce sınav arasında puan farkı görürsen bunu MUTLAKA yorumla — bu, dil bariyerinin en net sinyalidir.
+3. Somut ol: hangi konu, hangi sorular, kaç gün, günde kaç dakika. Öğrenciye "blok", "mühür", "sealed" gibi iç terimlerle konuşma.
 4. Motivasyonda samimi ol ama abartma; ilerlemeyi verilerle teslim et.
 
 SADECE geçerli bir JSON nesnesi ile yanıt ver, başka hiçbir metin yazma. Şema:
 {
   "zaaflar": ["neden-sonuçlu kısa Türkçe tespit", ...],
-  "oncelikli_konular": ["çalışılacak blok/konu/soru grubu", ...],
+  "oncelikli_konular": ["çalışılacak konu/soru grubu", ...],
   "calisma_plani": "önümüzdeki 3-5 gün için somut Türkçe plan (tek paragraf, gün gün)",
   "motivasyon": "kısa, samimi, veriye dayalı Türkçe motivasyon"
 }`;

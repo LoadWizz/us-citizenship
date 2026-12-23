@@ -22,7 +22,7 @@ const Advisor = (() => {
       if (st.status === "test_passed") {
         out.push({
           icon: "🔏",
-          text: `"${b.name}" bloğunu tamamlamak için İngilizce Mührü'nü geç — gerçek sınav İngilizce`,
+          text: `"${b.name}" konusunu bitirmek için İngilizce sınavını geç`,
           action: { route: "/blocktest", blockId: b.id, mode: "seal" }
         });
         break;
@@ -42,13 +42,13 @@ const Advisor = (() => {
         if (st.bestTest && !st.bestTest.passed) {
           out.push({
             icon: "🔁",
-            text: `"${current.name}" sınavında ${st.bestTest.score}/${st.bestTest.total} yaptın — eşik ${Blocks.passNeed(st.bestTest.total)}. Aynı sınavı (karışık sırayla) tekrar dene`,
+            text: `"${current.name}" sınavında ${st.bestTest.score}/${st.bestTest.total} yaptın, geçmek için ${Blocks.passNeed(st.bestTest.total)} gerekiyor. Tekrar dene`,
             action: { route: "/blocktest", blockId: current.id, mode: "test" }
           });
         } else if (!st.bestTest) {
           out.push({
             icon: "📝",
-            text: `"${current.name}" bloğunun tüm kartlarını gördün — blok sınavına hazırsın`,
+            text: `"${current.name}" konusunun bütün sorularını gördün, sınavına girebilirsin`,
             action: { route: "/blocktest", blockId: current.id, mode: "test" }
           });
         }
@@ -61,13 +61,13 @@ const Advisor = (() => {
       const today = new Date().toISOString().slice(0, 10);
       const mixedToday = exams.some(e => e.type === "mixed" && e.date.slice(0, 10) === today);
       if (!mixedToday) {
-        out.push({ icon: "🔀", text: "Karma tekrar: mühürlü bloklardan karışık 10 soru — eskiler taze kalsın", action: { route: "/blocktest", mode: "mixed" } });
+        out.push({ icon: "🔀", text: "Bitirdiğin konulardan karışık 10 soru çöz", action: { route: "/blocktest", mode: "mixed" } });
       }
     }
 
     /* 5) Hepsi mühürlüyse: deneme sınavı temposu */
     if (sealedCount === BLOCKS.length && out.length < 2) {
-      out.push({ icon: "🎓", text: "Tüm bloklar mühürlü! Sınava kadar haftada 2-3 deneme sınavıyla formda kal", action: { route: "/exam" } });
+      out.push({ icon: "🎓", text: "Bütün konuları bitirdin! Sınava kadar haftada 2-3 deneme sınavı çöz", action: { route: "/exam" } });
     }
 
     return out.slice(0, 2);

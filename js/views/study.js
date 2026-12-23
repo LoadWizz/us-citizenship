@@ -42,7 +42,7 @@ const StudyView = {
       root.appendChild(h("div", { class: "page center-page" },
         h("div", { class: "big-emoji" }, "🎉"),
         h("h2", {}, "Bugünlük bitti!"),
-        h("p", { class: "muted" }, "Tekrar edilecek kart yok. Blok sınavına girebilir veya serbest tekrar yapabilirsin."),
+        h("p", { class: "muted" }, "Tekrar edilecek kart yok. Konu sınavına girebilir veya serbest tekrar yapabilirsin."),
         block ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = block.id; UI.navigate("/block"); } }, `${block.icon} ${block.name} bloğuna git`) : null,
         h("button", { class: "btn btn-outline btn-big", onclick: () => this.freeSession() }, "🔁 Serbest Tekrar (20 kart)"),
         h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "← Ana sayfa")
@@ -476,7 +476,7 @@ const StudyView = {
         `${s.done} kart çalıştın` +
         (s.correct ? ` · ${s.correct} sesli doğru` : "") +
         (s.learned ? ` · ${s.learned} soruyu "öğrendim" olarak işaretledin` : "") + "."),
-      doneBlock ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = doneBlock.id; UI.navigate("/block"); } }, "Blok sınavına hazır mısın? →") : null,
+      doneBlock ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = doneBlock.id; UI.navigate("/block"); } }, "Konu sınavına hazır mısın? →") : null,
       h("button", { class: "btn btn-outline btn-big", onclick: () => this.render(root) }, "Devam et"),
       h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "← Ana sayfa")
     ));

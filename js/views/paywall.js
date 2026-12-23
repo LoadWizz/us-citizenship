@@ -34,7 +34,7 @@ const PaywallView = {
         h("div", { class: "progressbar" },
           h("div", { class: "progressbar-fill", style: { width: `${Math.max(8, (freeM.seen / freeIds.length) * 100)}%` } })),
         h("p", { class: "muted small" },
-          `Kalan ${QUESTIONS.length - freeIds.length} soru + ${BLOCKS.length - FREE_BLOCKS.length} konu + İngilizce mühürleri seni bekliyor. N-400 başvurusuna `,
+          `Kalan ${QUESTIONS.length - freeIds.length} soru + ${BLOCKS.length - FREE_BLOCKS.length} konu + İngilizce sınavları seni bekliyor. N-400 başvurusuna `,
           h("b", {}, "$710+"), " ödedin — mülakatı ilk seferde geçmek bu yatırımın küçük bir sigortası.")),
 
       /* dönem seçici */

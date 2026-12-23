@@ -164,7 +164,7 @@ const ExamView = {
         h("span", { class: "muted" }, "hedef: 12"),
         h("span", { class: "fail" }, `✗ ${s.wrong}`)),
       s.limitedPool && s.idx === 0 ? h("div", { class: "badge badge-warn" },
-        "Ücretsiz sürümde sorular yalnız açık bloklardan gelir — tam 128'lik havuz Premium'da") : null,
+        "Ücretsiz sürümde sorular yalnız açık konulardan gelir — tam 128'lik havuz Premium'da") : null,
       h("div", { class: "card qcard" },
         h("div", { class: "qtext", lang: "en" }, this.kara.el),
         status),
@@ -334,7 +334,7 @@ const ExamView = {
     if (!coachAllowed) {
       coachBox.appendChild(h("div", { class: "card locked-teaser", onclick: () => UI.navigate("/paywall") },
         h("b", {}, "🤖 AI Koç — Vatandaşlık planında"),
-        h("div", { class: "small muted" }, "Her sınavdan sonra kişisel neden-sonuç analizi, blok bazlı zaaf tespiti ve günlük plan. Dokunarak planları gör.")));
+        h("div", { class: "small muted" }, "Her sınavdan sonra kişisel neden-sonuç analizi, zayıf konuların ve günlük plan. Dokunarak planları gör.")));
     } else if (App.settings.apiKey) {
       this.renderCoach(coachBox, examRecord);
     } else {

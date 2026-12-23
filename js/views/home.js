@@ -18,8 +18,8 @@ const HomeView = {
     const STATUS_META = {
       locked:      { label: "Kilitli",  cls: "bstat-locked" },
       learning:    { label: "Çalışılıyor", cls: "bstat-learning" },
-      test_passed: { label: "Mühür bekliyor", cls: "bstat-passed" },
-      sealed:      { label: "Mühürlü ✓", cls: "bstat-sealed" }
+      test_passed: { label: "İngilizce sınavı kaldı", cls: "bstat-passed" },
+      sealed:      { label: "Tamamlandı ✓", cls: "bstat-sealed" }
     };
 
     const blockRows = BLOCKS.map(b => {
@@ -33,7 +33,7 @@ const HomeView = {
         class: `block-row ${isLocked ? "block-locked" : ""} ${st.status === "sealed" ? "block-sealed" : ""}`,
         onclick: () => {
           if (paywalled) { UI.navigate("/paywall"); return; }
-          if (st.status === "locked") { UI.toast("Önce önceki bloğu mühürle 🔏"); return; }
+          if (st.status === "locked") { UI.toast("Önce önceki konuyu tamamla"); return; }
           App.selectedBlock = b.id;
           UI.navigate("/block");
         }
@@ -44,7 +44,7 @@ const HomeView = {
             h("span", { class: `block-status ${meta.cls}` }, paywalled ? "Premium" : meta.label)),
           h("div", { class: "block-bar" },
             h("div", { class: "block-bar-fill", style: { width: `${(m.mastered / m.total) * 100}%` } })),
-          h("div", { class: "block-sub muted" }, `${b.ids.length} soru · ${m.mastered} ustalaşıldı`)),
+          h("div", { class: "block-sub muted" }, `${b.ids.length} soru · bildiğin ${m.mastered}`)),
         h("div", { class: "block-chev" }, "›"));
     });
 
@@ -71,7 +71,7 @@ const HomeView = {
           h("div", { class: "stat-label" }, "Bugün tekrar")),
         h("div", { class: "stat" },
           h("div", { class: "stat-num" }, `${stats.masteredTotal}/${stats.total}`),
-          h("div", { class: "stat-label" }, "Ustalaşılan")),
+          h("div", { class: "stat-label" }, "Bildiğin soru")),
         h("div", { class: "stat" },
           h("div", { class: "stat-num" }, streak > 0 ? `🔥 ${streak}` : "0"),
           h("div", { class: "stat-label" }, "Gün serisi"))),
@@ -100,14 +100,14 @@ const HomeView = {
           class: "btn btn-outline",
           onclick: async () => {
             const pool = await Blocks.sealedQuestionIds();
-            if (!pool.length) { UI.toast("Önce en az bir bloğu mühürle"); return; }
+            if (!pool.length) { UI.toast("Önce en az bir konuyu tamamla"); return; }
             App.testMode = "mixed"; UI.navigate("/blocktest");
           }
         }, "🔀 Karma Tekrar")),
 
       (typeof Entitlements !== "undefined" && Entitlements.has("weakness_drill"))
         ? h("button", { class: "btn btn-outline", onclick: () => { App.testMode = "drill"; UI.navigate("/blocktest"); } },
-            "🎯 Zayıflık Drili (en zayıf 10 sorun)")
+            "🎯 En zor 10 sorun")
         : null
     ));
   }

@@ -38,17 +38,17 @@ const PRICING = {
   plans: {
     free: {
       id: "free", name: "Ücretsiz", tagline: "İlk 3 konuyla başla",
-      features: ["İlk 3 konu: 30 soru", "İki dilli kartlar + renkli ipuçları", "Sesli çalışma (TTS/mikrofon)", "Açık bloklardan mini deneme"]
+      features: ["İlk 3 konu: 30 soru", "İki dilli kartlar + renkli ipuçları", "Sesli çalışma (TTS/mikrofon)", "Açık konulardan mini deneme"]
     },
     prep: {
       id: "prep", name: "Hazırlık", tagline: "Tüm sorular, tam yol haritası",
       monthly: 8.99, yearly: 49.99,
-      features: ["12 konunun tamamı — 128 resmi soru", "İngilizce mührü sistemi", "Tam 128'lik deneme sınavı havuzu", "Karma tekrar (interleaving)", "İlerleme haritası + istatistikler"]
+      features: ["12 konunun tamamı — 128 resmi soru", "Her konuda İngilizce sınav", "Tam 128'lik deneme sınavı havuzu", "Karma tekrar", "İlerleme haritası + istatistikler"]
     },
     pro: {
       id: "pro", name: "Vatandaşlık", tagline: "Mülakata tam hazırlık", popular: true,
       monthly: 14.99, yearly: 79.99,
-      features: ["Hazırlık'taki her şey", "🤖 AI Koç — her sınav sonrası kişisel neden-sonuç analizi", "🎯 Zayıflık Drili — en zayıf 10 sorunla hedefli tur", "Öncelikli yeni özellikler"]
+      features: ["Hazırlık'taki her şey", "🤖 AI Koç — her sınav sonrası kişisel neden-sonuç analizi", "🎯 En zor 10 sorunla tekrar", "Öncelikli yeni özellikler"]
     },
     lifetime: {
       id: "lifetime", name: "Ömür Boyu", tagline: "Yemin törenine kadar ve sonrası — tek ödeme",

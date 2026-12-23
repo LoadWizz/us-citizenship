@@ -28,20 +28,20 @@ const BlockView = {
     });
 
     const steps = [
-      { done: true, label: "Kartları çalış", sub: `${m.seen}/${m.total} görüldü` },
+      { done: m.seen === m.total, label: "Soruları çalış", sub: `${m.seen}/${m.total} görüldü` },
       { done: st.status === "test_passed" || st.status === "sealed",
-        label: bilingual ? "Blok Sınavı (Türkçe destekli)" : "Blok Sınavı (İngilizce)",
-        sub: st.bestTest ? `en iyi: ${st.bestTest.score}/${st.bestTest.total} · eşik ${need}` : `eşik: ${need}/${block.ids.length} (%85)` },
+        label: bilingual ? "Konu sınavı (Türkçe destekli)" : "Konu sınavı",
+        sub: st.bestTest ? `en iyi: ${st.bestTest.score}/${st.bestTest.total} · geçmek için ${need}` : `geçmek için ${need}/${block.ids.length} doğru` },
       { done: st.status === "sealed",
-        label: "🔏 İngilizce Mührü",
-        sub: st.bestSeal ? `en iyi: ${st.bestSeal.score}/${st.bestSeal.total}` : "salt İngilizce, %85 — bloğu tamamlar" }
+        label: "İngilizce sınav",
+        sub: st.bestSeal ? `en iyi: ${st.bestSeal.score}/${st.bestSeal.total}` : `geçmek için ${need}/${block.ids.length} doğru` }
     ];
-    const visibleSteps = bilingual ? steps : [steps[0], { ...steps[2], label: "Blok Sınavı = İngilizce Mührü", sub: steps[1].sub }];
+    const visibleSteps = bilingual ? steps : [steps[0], { ...steps[2], label: "Konu sınavı", sub: steps[1].sub }];
 
     root.appendChild(h("div", { class: "page" },
       h("div", { class: "study-top" },
-        h("button", { class: "btn btn-ghost small-btn", onclick: () => UI.navigate("/home") }, "← Bloklar"),
-        h("span", { class: "muted" }, `Blok ${block.id}/${BLOCKS.length}`),
+        h("button", { class: "btn btn-ghost small-btn", onclick: () => UI.navigate("/home") }, "← Konular"),
+        h("span", { class: "muted" }, `Konu ${block.id}/${BLOCKS.length}`),
         h("span", { style: { width: "52px" } })),
 
       h("div", { class: "card" },
@@ -58,24 +58,24 @@ const BlockView = {
               h("div", { class: "small muted" }, s.sub)))))),
 
       h("button", { class: "btn btn-primary btn-big", onclick: () => { StudyView.targetBlock = block.id; UI.navigate("/study"); } },
-        `▶ Bu bloğu çalış`),
+        `▶ Bu konuyu çalış`),
 
       st.status !== "sealed" ? h("button", {
         class: "btn btn-outline btn-big",
         onclick: () => { App.selectedBlock = block.id; App.testMode = "test"; UI.navigate("/blocktest"); }
-      }, bilingual ? "📝 Blok Sınavı" : "📝 Blok Sınavı (İngilizce Mührü)") : null,
+      }, "📝 Konu sınavına gir") : null,
 
       (bilingual && (st.status === "test_passed")) ? h("button", {
         class: "btn btn-seal btn-big",
         onclick: () => { App.selectedBlock = block.id; App.testMode = "seal"; UI.navigate("/blocktest"); }
-      }, "🔏 İngilizce Mührü'nü Geç") : null,
+      }, "🇺🇸 İngilizce sınava gir") : null,
 
       st.status === "sealed" ? h("div", { class: "card sealed-banner" },
-        "🏅 Bu blok mühürlendi", h("div", { class: "small muted" }, `${UI.fmtDate(st.sealedAt)} · İngilizce testte ${st.bestSeal ? st.bestSeal.score + "/" + st.bestSeal.total : ""}`)) : null,
+        "🏅 Bu konu tamamlandı", h("div", { class: "small muted" }, `${UI.fmtDate(st.sealedAt)} · İngilizce testte ${st.bestSeal ? st.bestSeal.score + "/" + st.bestSeal.total : ""}`)) : null,
 
       h("div", { class: "card" },
         h("h3", {}, "Sorular"),
-        h("p", { class: "small muted" }, "🟢 ustalaşıldı (2 farklı günde İngilizce doğru) · 🟡 çalışılıyor · ⚪ yeni"),
+        h("p", { class: "small muted" }, "🟢 biliyorsun · 🟡 çalışıyorsun · ⚪ yeni"),
         h("div", { class: "qdot-grid" }, dots))
     ));
   }
@@ -93,7 +93,7 @@ const BlockTestView = {
     /* Soru havuzu */
     let pool;
     if (mode === "drill") {
-      /* 🎯 Zayıflık Drili (Pro): en zayıf 10 soru — hedefli tekrar */
+      /* 🎯 En zor 10 sorun (Pro): en zayıf 10 soru — hedefli tekrar */
       const cards = await App.cards();
       pool = QUESTIONS
         .map(q => ({ q, w: SRS.weaknessScore(cards.get(q.id)), seen: (cards.get(q.id) || {}).seen || 0 }))
@@ -101,7 +101,7 @@ const BlockTestView = {
         .sort((a, b) => b.w - a.w)
         .slice(0, 10)
         .map(x => x.q);
-      if (pool.length < 3) { UI.toast("Drill için önce biraz çalış — yeterli veri yok"); UI.navigate("/home"); return; }
+      if (pool.length < 3) { UI.toast("Bunun için önce biraz çalış — yeterli veri yok"); UI.navigate("/home"); return; }
     } else if (mode === "mixed") {
       const ids = await Blocks.sealedQuestionIds();
       if (!ids.length) { UI.navigate("/home"); return; }
@@ -150,9 +150,9 @@ const BlockTestView = {
     const natHTML = s.enOnly ? null : Lang.qHTMLNative(q, "tr");
 
     const title = s.mode === "mixed" ? "🔀 Karma Tekrar"
-      : s.mode === "drill" ? "🎯 Zayıflık Drili"
-      : s.mode === "seal" ? `🔏 ${s.block.name} — İngilizce Mührü`
-      : `📝 ${s.block.name} — Blok Sınavı`;
+      : s.mode === "drill" ? "🎯 En zor 10 sorun"
+      : s.mode === "seal" ? `🇺🇸 ${s.block.name}: İngilizce sınav`
+      : `📝 ${s.block.name}: Konu sınavı`;
 
     const status = h("div", { class: "speech-status", id: "speech-status" });
     const answerArea = h("div", { id: "answer-area" },
@@ -168,7 +168,7 @@ const BlockTestView = {
       h("div", { class: "progressbar" }, h("div", { class: "progressbar-fill", style: { width: `${(s.idx / s.pool.length) * 100}%` } })),
       !this.isPractice ? h("div", { class: "score-strip" },
         h("span", { class: "ok" }, `✓ ${s.correct}`),
-        h("span", { class: "muted" }, `eşik: ${Blocks.passNeed(s.pool.length)}`),
+        h("span", { class: "muted" }, `geçmek için ${Blocks.passNeed(s.pool.length)}`),
         h("span", { class: "fail" }, `✗ ${s.wrong}`)) : null,
       h("div", { class: "card qcard" },
         natHTML ? h("div", { class: "qtext qtext-native", lang: "tr", html: natHTML }) : null,
@@ -295,16 +295,16 @@ const BlockTestView = {
       h("div", { class: `result-banner ${this.isPractice ? "" : (ok ? "pass" : "fail-bg")}` },
         h("div", { class: "big-emoji" }, s.mode === "mixed" ? "🔀" : s.mode === "drill" ? "🎯" : (sealedNow ? "🏅" : ok ? "🎉" : "💪")),
         h("h1", {}, s.mode === "mixed" ? "Karma tekrar bitti"
-          : s.mode === "drill" ? "Drill bitti"
-          : sealedNow ? "MÜHÜRLENDİ!"
-          : ok ? (s.mode === "seal" ? "MÜHÜRLENDİ!" : "GEÇTİN!") : "OLMADI"),
+          : s.mode === "drill" ? "Tekrar bitti"
+          : sealedNow ? "TAMAMLANDI!"
+          : ok ? (s.mode === "seal" ? "TAMAMLANDI!" : "GEÇTİN!") : "OLMADI"),
         h("p", { class: "result-score" }, `${s.correct}/${total} doğru`,
-          !this.isPractice ? ` · eşik ${need}` : ""),
+          !this.isPractice ? ` · geçmek için ${need}` : ""),
         !this.isPractice && !ok ? h("p", { class: "small" },
           `${need - s.correct} doğru daha gerekiyordu. Yanlışların çalışma kuyruğuna eklendi — kısa bir tekrar sonrası yeniden dene (sorular her seferinde karışır).`) : null,
-        unlockedNext && nextBlock ? h("p", { class: "unlock-note" }, `🔓 Blok ${nextBlock.id} açıldı: ${nextBlock.icon} ${nextBlock.name}`) : null,
+        unlockedNext && nextBlock ? h("p", { class: "unlock-note" }, `🔓 Yeni konu açıldı: ${nextBlock.icon} ${nextBlock.name}`) : null,
         (ok && s.mode === "test" && App.isBilingual() && !sealedNow) ? h("p", { class: "small" },
-          "Şimdi son adım: aynı bloğu SALT İNGİLİZCE geç ve mühürle. Gerçek mülakatta memur İngilizce soracak — mühür, o ana hazır olduğunun kanıtı.") : null),
+          "Şimdi aynı soruları yalnız İngilizce cevapla. Bunu da geçince konu tamamlanır.") : null),
 
       wrongItems.length ? h("div", { class: "card" },
         h("h3", {}, "Yanlışların"),
@@ -316,13 +316,13 @@ const BlockTestView = {
         })) : null,
 
       (ok && s.mode === "test" && App.isBilingual() && !sealedNow)
-        ? h("button", { class: "btn btn-seal btn-big", onclick: () => { App.testMode = "seal"; this.render(this.root); } }, "🔏 İngilizce Mührü'ne Geç")
+        ? h("button", { class: "btn btn-seal btn-big", onclick: () => { App.testMode = "seal"; this.render(this.root); } }, "🇺🇸 İngilizce sınava geç")
         : null,
       (!ok && !this.isPractice)
         ? h("button", { class: "btn btn-primary btn-big", onclick: () => this.render(this.root) }, "🔄 Tekrar Dene (karışık sıra)")
         : null,
       (sealedNow && nextBlock)
-        ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = nextBlock.id; UI.navigate("/block"); } }, `→ Blok ${nextBlock.id}: ${nextBlock.name}`)
+        ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = nextBlock.id; UI.navigate("/block"); } }, `→ Sıradaki konu: ${nextBlock.name}`)
         : null,
       h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "← Ana sayfa")
     ));

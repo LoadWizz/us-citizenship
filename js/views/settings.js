@@ -51,11 +51,20 @@ const SettingsView = {
         h("button", { class: "btn btn-outline small-btn", onclick: async () => { await Entitlements.clear(); UI.toast("Entitlement temizlendi"); } }, "Temizle")),
       h("p", { class: "small muted" }, "Bu bölüm üretim kullanıcısına kapalıdır; başlığa 7 dokunuşla açılır ve yalnız test içindir."));
 
+    /* Kendini-test listesi: yalnız geliştirici modunda ya da hata varsa */
+    const checkCard = h("div", { class: "card", style: { display: (App._devVisible || !sc.allPass) ? "" : "none" } },
+      h("h3", {}, "🔍 Veri Doğrulama (kendini-test)"),
+      h("p", { class: sc.allPass ? "ok" : "fail" },
+        sc.allPass ? `✅ ${sc.passed}/${sc.total} kontrol geçti` : `❌ ${sc.passed}/${sc.total} kontrol geçti`),
+      sc.results.map(r => h("div", { class: "small " + (r.pass ? "muted" : "fail") },
+        `${r.pass ? "✓" : "✗"} ${r.name}${r.detail ? " — " + r.detail : ""}`)),
+      h("p", { class: "small muted" }, `Yıldızlı 20 soru: ${STAR_IDS.join(", ")}`));
+
     root.appendChild(h("div", { class: "page" },
       h("h1", {
         onclick: () => {
           titleTaps++;
-          if (titleTaps >= 7) { App._devVisible = true; devCard.style.display = ""; UI.toast("🛠️ Geliştirici modu görünür"); }
+          if (titleTaps >= 7) { App._devVisible = true; devCard.style.display = ""; checkCard.style.display = ""; UI.toast("🛠️ Geliştirici modu görünür"); }
         }
       }, "⚙️ Ayarlar"),
 
@@ -84,12 +93,12 @@ const SettingsView = {
             onchange: async (e) => {
               s.langMode = e.target.value;
               await App.saveSettings();
-              UI.toast(s.langMode === "bilingual" ? "Türkçe destek açık" : "Salt İngilizce mod");
+              UI.toast(s.langMode === "bilingual" ? "Türkçe destek açık" : "Yalnız İngilizce");
             }
           },
             h("option", { value: "bilingual", selected: s.langMode === "bilingual" }, "🇹🇷+🇺🇸 Türkçe destekli (soru önce Türkçe)"),
             h("option", { value: "en", selected: s.langMode === "en" }, "🇺🇸 Yalnız İngilizce")),
-          h("div", { class: "small muted" }, "Deneme sınavları ve mühür testleri her zaman salt İngilizcedir — gerçek sınav öyle.")),
+          h("div", { class: "small muted" }, "Deneme sınavı ve konuların son sınavı her zaman İngilizcedir.")),
         numField("newPerDay", "Günlük yeni soru sayısı", 3, 40),
         toggleField("autoTTS", "Soruları otomatik sesli oku", "Memur simülasyonu — kart açılınca soru okunur"),
         h("label", { class: "field" },
@@ -113,7 +122,7 @@ const SettingsView = {
 
       h("div", { class: "card" },
         h("h3", {}, "🤖 Claude Koç (isteğe bağlı)"),
-        h("p", { class: "small muted" }, "Anthropic API anahtarı eklersen her deneme sınavından sonra kişisel Türkçe koçluk alırsın. Anahtar yalnızca bu cihazda (IndexedDB) saklanır ve sadece api.anthropic.com'a gönderilir. Anahtarsız uygulama tamamen çevrimdışı çalışır."),
+        h("p", { class: "small muted" }, "Anthropic API anahtarı eklersen her deneme sınavından sonra kişisel Türkçe koçluk alırsın. Anahtar yalnız bu cihazda saklanır ve yalnız Anthropic'e gönderilir. Uygulama anahtarsız da çalışır."),
         h("label", { class: "field" },
           h("span", { class: "field-label" }, "API Anahtarı"),
           h("input", {
@@ -142,13 +151,7 @@ const SettingsView = {
           }
         }, "🗑️ İlerlemeyi sıfırla")),
 
-      h("div", { class: "card" },
-        h("h3", {}, "🔍 Veri Doğrulama (kendini-test)"),
-        h("p", { class: sc.allPass ? "ok" : "fail" },
-          sc.allPass ? `✅ ${sc.passed}/${sc.total} kontrol geçti` : `❌ ${sc.passed}/${sc.total} kontrol geçti`),
-        sc.results.map(r => h("div", { class: "small " + (r.pass ? "muted" : "fail") },
-          `${r.pass ? "✓" : "✗"} ${r.name}${r.detail ? " — " + r.detail : ""}`)),
-        h("p", { class: "small muted" }, `Yıldızlı 20 soru: ${STAR_IDS.join(", ")}`)),
+      checkCard,
 
       devCard,
 
