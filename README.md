@@ -19,7 +19,7 @@ node backend/local-server.mjs
 
 ## v2 Mimarisi — öğrenme sistemi
 
-- **7 blok + iki kapılı mühür:** Blok 1 = resmi ★yıldızlı 20 (ücretsiz). Blok
+- **12 konu grubu + iki kapılı mühür:** ilk 3 konu ücretsiz (30 soru). Grup
   sınavı ≥%85 → **İngilizce Mührü** ≥%85 → sonraki blok açılır (Bloom mastery
   + transfer-appropriate processing; deneme/mühür daima salt İngilizce).
 - **Benzersiz renkli ipucu:** 128 sorunun her birinde, soruyu bankada benzersiz
@@ -32,7 +32,7 @@ node backend/local-server.mjs
 
 ## v2 Mimarisi — gelir sistemi
 
-- **Planlar** (`js/pricing.js`, davranışsal gerekçeler dosyada): Ücretsiz (Blok 1)
+- **Planlar** (`js/pricing.js`, davranışsal gerekçeler dosyada): Ücretsiz (ilk 3 konu)
   · Hazırlık $8.99/ay–$49.99/yıl · Vatandaşlık $14.99/ay–$79.99/yıl (AI Koç +
   Zayıflık Drili) · Ömür Boyu $129.
 - **Entitlement seam** (`js/entitlements.js`): Stripe aktif; Apple/Google IAP
@@ -51,7 +51,7 @@ Sonra tarayıcıda: **http://localhost:8000**
 
 ## Özellikler
 
-- **128 resmi soru** birebir PDF'ten; ★ **yıldızlı 20 soru** (65/20 — en sık sorulanlar) etiketli
+- **128 resmi soru** birebir PDF'ten; ★ **yıldızlı 20 soru** (resmî 65/20 listesi; daha sık çıktığı anlamına gelmez) etiketli
 - **Dinamik sorular** (23, 29, 30, 38, 39, 57, 61, 62) uyarı rozetli; Başkan/Vali/Senatör/Temsilci
   isimleri **Ayarlar'dan düzenlenebilir** (Tennessee/Chattanooga ön dolu, kalıcı gerçek değil)
 - **Aralıklı tekrar (SM-2)**: Tekrar/Zor/İyi/Kolay notlaması, kart başına aralık/kolaylık, IndexedDB'de kalıcı

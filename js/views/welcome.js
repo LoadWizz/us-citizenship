@@ -24,7 +24,7 @@ const WelcomeView = {
       h("div", { class: "card" },
         h("h3", {}, "Nasıl çalışır?"),
         h("ul", { class: "rules" },
-          h("li", {}, h("b", {}, "7 blok:"), " 128 resmi soru konularına göre 7 kutuda. Sıradakini açmak için öncekini bitir."),
+          h("li", {}, h("b", {}, "12 konu:"), " 128 resmi soru konularına göre 12 grupta. Sıradakini açmak için öncekini bitir."),
           h("li", {}, h("b", {}, "İngilizce mührü:"), " Gerçek sınav İngilizce ve sözlü. Her blok, salt İngilizce testle \"mühürlenince\" tamamlanır."),
           h("li", {}, h("b", {}, "Renkli ipuçları:"), " Her soruda o soruyu ele veren anahtar öbek renklidir — onu duyunca cevap aklına gelir."))),
 

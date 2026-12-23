@@ -155,8 +155,16 @@ const SelfCheck = (() => {
        allBlockIds.length === 128 && blockSet.size === 128 &&
        ids.every(id => blockSet.has(id)),
        `toplam: ${allBlockIds.length}, benzersiz: ${blockSet.size}`);
-    ok("Blok 1 = resmi yıldızlı 20",
-       BLOCKS[0].ids.length === 20 && BLOCKS[0].ids.every((v, i) => v === EXPECTED_STARS[i]));
+    ok("Ücretsiz gruplar 20'lik denemeye yeter", FREE_BLOCKS.flatMap(b => b.ids).length >= 20);
+
+    /* eski 7 blok → 12 grup taşıması */
+    const oldAll = s => Object.keys(OLD_BLOCKS_V7).map(k => ({ blockId: +k, status: s, sealedAt: "2026-01-01" }));
+    const conv = rows => Blocks.convertOldStates(rows).map(s => s.status);
+    const onlyFirst = conv([{ blockId: 1, status: "sealed", sealedAt: "2026-01-01" }]);
+    ok("Eski ilerleme yeni gruplara taşınıyor",
+       conv(oldAll("sealed")).every(s => s === "sealed") &&
+       conv(oldAll("learning")).every(s => s === "learning") &&
+       onlyFirst[0] === "learning" && onlyFirst.slice(1).every(s => s === "locked"));
 
     /* ---------- 6) Mühür matematiği (%85, ceil) ---------- */
     const thrOk =

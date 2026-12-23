@@ -1,5 +1,5 @@
 /* =========================================================================
- * views/home.js — Ana sayfa: "7 kutu, sıradakini aç" yol haritası
+ * views/home.js — Ana sayfa: "konu grupları, sıradakini aç" yol haritası
  * Kullanıcı SRS mekaniğini görmez; sadece blok haritasını, bugünkü tekrar
  * sayısını ve tek bir önerilen adımı görür (bilişsel yük minimum).
  * ========================================================================= */
@@ -26,7 +26,7 @@ const HomeView = {
       const st = states.get(b.id);
       const m = Blocks.masteryOf(b, cards);
       const meta = STATUS_META[st.status];
-      const paywalled = b.id > 1 && !hasFull;
+      const paywalled = !b.free && !hasFull;
       const isLocked = st.status === "locked" || paywalled;
 
       return h("button", {
@@ -91,7 +91,7 @@ const HomeView = {
       h("button", { class: "btn btn-primary btn-big", onclick: () => UI.navigate("/study") },
         stats.due > 0 ? `▶ Çalış (${stats.due} tekrar + yeni)` : "▶ Çalış"),
 
-      h("h3", { class: "section-title" }, "Yol Haritası — 7 Blok"),
+      h("h3", { class: "section-title" }, `Yol Haritası — ${BLOCKS.length} Konu`),
       h("div", { class: "block-map" }, blockRows),
 
       h("div", { class: "row-btns" },

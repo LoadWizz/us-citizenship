@@ -37,13 +37,13 @@ const PRICING = {
 
   plans: {
     free: {
-      id: "free", name: "Ücretsiz", tagline: "En Önemli 20 soruyla başla",
-      features: ["Blok 1: En Önemli 20 Soru", "İki dilli kartlar + renkli ipuçları", "Sesli çalışma (TTS/mikrofon)", "Açık bloklardan mini deneme"]
+      id: "free", name: "Ücretsiz", tagline: "İlk 3 konuyla başla",
+      features: ["İlk 3 konu: 30 soru", "İki dilli kartlar + renkli ipuçları", "Sesli çalışma (TTS/mikrofon)", "Açık bloklardan mini deneme"]
     },
     prep: {
       id: "prep", name: "Hazırlık", tagline: "Tüm sorular, tam yol haritası",
       monthly: 8.99, yearly: 49.99,
-      features: ["7 bloğun tamamı — 128 resmi soru", "İngilizce mührü sistemi", "Tam 128'lik deneme sınavı havuzu", "Karma tekrar (interleaving)", "İlerleme haritası + istatistikler"]
+      features: ["12 konunun tamamı — 128 resmi soru", "İngilizce mührü sistemi", "Tam 128'lik deneme sınavı havuzu", "Karma tekrar (interleaving)", "İlerleme haritası + istatistikler"]
     },
     pro: {
       id: "pro", name: "Vatandaşlık", tagline: "Mülakata tam hazırlık", popular: true,

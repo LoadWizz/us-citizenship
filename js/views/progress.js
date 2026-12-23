@@ -50,7 +50,7 @@ const ProgressView = {
           h("span", { class: "heat-key heat-3" }), " gelişiyor ",
           h("span", { class: "heat-key heat-4" }), " oturmuş"),
         h("div", { class: "heatmap" }, heatCells),
-        h("p", { class: "small muted" }, "Altın çerçeve = ★ yıldızlı soru. Hücreye dokun → detay.")),
+        h("p", { class: "small muted" }, "Altın çerçeve = ★ 65 yaş üstü ve 20 yıllık green card sahipleri için resmî kısa liste (daha sık çıkar demek değil). Hücreye dokun → detay.")),
 
       h("div", { class: "card center" },
         h("h3", {}, "Kategori radarı"),

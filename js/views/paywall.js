@@ -15,12 +15,12 @@ const PaywallView = {
 
     /* goal-gradient: Çekirdek ilerlemesi */
     const cards = await App.cards();
-    const b1 = BLOCKS[0];
-    const b1m = Blocks.masteryOf(b1, cards);
-    const b1st = await Blocks.getState(1);
-    const progressLine = b1st.status === "sealed"
-      ? "★ En Önemli 20'yi TAMAMLADIN — en zor kısmı bitirdin."
-      : `★ En Önemli 20'nin ${b1m.seen} tanesini gördün.`;
+    const freeIds = FREE_BLOCKS.flatMap(b => b.ids);
+    const freeM = Blocks.masteryOf({ ids: freeIds }, cards);
+    const states = await Blocks.getAllStates();
+    const progressLine = FREE_BLOCKS.every(b => states.get(b.id).status === "sealed")
+      ? `İlk ${FREE_BLOCKS.length} konuyu TAMAMLADIN.`
+      : `İlk ${FREE_BLOCKS.length} konudaki ${freeIds.length} sorunun ${freeM.seen} tanesini gördün.`;
 
     root.appendChild(h("div", { class: "page" },
       h("div", { class: "study-top" },
@@ -32,9 +32,9 @@ const PaywallView = {
         h("h1", {}, "Yolun kalanını aç"),
         h("p", { class: "pay-progress" }, progressLine),
         h("div", { class: "progressbar" },
-          h("div", { class: "progressbar-fill", style: { width: `${Math.max(8, (b1m.seen / 20) * 100)}%` } })),
+          h("div", { class: "progressbar-fill", style: { width: `${Math.max(8, (freeM.seen / freeIds.length) * 100)}%` } })),
         h("p", { class: "muted small" },
-          "Kalan 108 soru + 6 blok + İngilizce mühürleri seni bekliyor. N-400 başvurusuna ",
+          `Kalan ${QUESTIONS.length - freeIds.length} soru + ${BLOCKS.length - FREE_BLOCKS.length} konu + İngilizce mühürleri seni bekliyor. N-400 başvurusuna `,
           h("b", {}, "$710+"), " ödedin — mülakatı ilk seferde geçmek bu yatırımın küçük bir sigortası.")),
 
       /* dönem seçici */

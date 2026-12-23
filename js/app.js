@@ -143,8 +143,8 @@ const App = {
 
   /* ---------- çalışma kuyrukları ----------
    * İKİ AYRI FAZ (5 Tem — "10./14. soru karmaşası"nın çözümü):
-   *   teach : bugünün yeni kartları (yalnız aktif bloktan), kaldıraç
-   *           öncelik sırasıyla — önce ÖĞRETİLİR.
+   *   teach : bugünün yeni kartları (yalnız aktif gruptan), grubun
+   *           hikâye sırasıyla — önce ÖĞRETİLİR.
    *   review: tekrarı gelen kartlar (kilidi açık tüm bloklardan) — ÖĞRET
    *           fazı bitince, net bir geçiş ekranının ardından TEST edilir.
    *           Bugün öğretilenler de oturum sonunda bu faza eklenir.
@@ -160,7 +160,8 @@ const App = {
 
     const review = QUESTIONS.filter(q => {
       const c = map.get(q.id);
-      return unlockedIds.has(q.id) && !c.learned && SRS.isDue(c, now);
+      /* daha önce görülen kart, grubu henüz kilitliyken de tekrara gelir */
+      return (unlockedIds.has(q.id) || c.seen > 0) && !c.learned && SRS.isDue(c, now);
     });
     for (let i = review.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -171,7 +172,8 @@ const App = {
       const c = map.get(q.id);
       return newPool.includes(q.id) && c.state === "new" && !c.learned;
     });
-    const teach = (typeof FREQ !== "undefined" ? FREQ.orderNew(newCandidates) : newCandidates)
+    /* grubun hikâye sırası (BLOCKS.ids) */
+    const teach = newCandidates.sort((a, b) => newPool.indexOf(a.id) - newPool.indexOf(b.id))
       .slice(0, this.settings.newPerDay);
 
     return { teach, review };
@@ -183,7 +185,7 @@ const App = {
     const weighted = QUESTIONS.map(q => {
       const c = map.get(q.id);
       let w = 1 + SRS.weaknessScore(c);
-      if (q.star) w += 1;               // yıldızlı sorular gerçek sınavda daha olası
+      if (q.star) w += 1;               // ★ = resmî 65/20 listesi; gerçek sınavda daha sık çıktığına dair kanıt YOK
       return { q, w };
     });
     const picked = [];
@@ -202,6 +204,7 @@ const App = {
   /* ---------- önyükleme ---------- */
   async boot() {
     await this.loadSettings();
+    await Blocks.migrate(); // 7 blok → 12 konu grubu (bir kez)
     this.applyTheme();
 
     /* Yetkilendirme: son bilineni yükle → checkout dönüşü varsa işle →

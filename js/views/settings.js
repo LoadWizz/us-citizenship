@@ -181,6 +181,7 @@ const SettingsView = {
       try {
         const text = await input.files[0].text();
         await DB.importAll(JSON.parse(text));
+        await Blocks.migrate();
         App.invalidateCards();
         await App.loadSettings();
         UI.toast("Yedek geri yüklendi ✅");

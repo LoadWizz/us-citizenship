@@ -56,7 +56,10 @@ const StudyView = {
     const states = await Blocks.getAllStates();
     const unlocked = new Set(BLOCKS.filter(b => states.get(b.id).status !== "locked").flatMap(b => b.ids));
     const cards = await App.cards();
-    const pool = QUESTIONS.filter(q => unlocked.has(q.id) && !(cards.get(q.id) || {}).learned);
+    const pool = QUESTIONS.filter(q => {
+      const c = cards.get(q.id) || {};
+      return (unlocked.has(q.id) || c.seen > 0) && !c.learned;
+    });
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];

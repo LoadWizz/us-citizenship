@@ -90,7 +90,8 @@ const UI = (() => {
   }
 
   function starBadge() {
-    return h("span", { class: "badge badge-star", title: "65/20 yıldızlı soru" }, "★ CORE — en yüksek çıkma olasılığı");
+    return h("span", { class: "badge badge-star", title: "USCIS 65/20 listesi. Bu soruların daha sık çıktığı anlamına gelmez." },
+      "★ 65 yaş üstü ve 20 yıllık green card sahipleri için resmî kısa liste");
   }
 
   function catBadge(cat) {

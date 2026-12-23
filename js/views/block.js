@@ -41,7 +41,7 @@ const BlockView = {
     root.appendChild(h("div", { class: "page" },
       h("div", { class: "study-top" },
         h("button", { class: "btn btn-ghost small-btn", onclick: () => UI.navigate("/home") }, "← Bloklar"),
-        h("span", { class: "muted" }, `Blok ${block.id}/7`),
+        h("span", { class: "muted" }, `Blok ${block.id}/${BLOCKS.length}`),
         h("span", { style: { width: "52px" } })),
 
       h("div", { class: "card" },
@@ -278,6 +278,7 @@ const BlockTestView = {
       date: new Date().toISOString(),
       type: this.isPractice ? s.mode : (s.mode === "seal" || !App.isBilingual() ? "seal" : "block"),
       blockId: s.block ? s.block.id : null,
+      blockName: s.block ? s.block.name : null,
       score: s.correct, wrong: s.wrong, total, asked: total,
       passed: this.isPractice ? null : ok,
       items: s.items,

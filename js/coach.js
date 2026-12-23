@@ -40,7 +40,7 @@ const Coach = (() => {
       .slice(0, 15);
 
     const prevExams = (history || []).slice(-8).map(e => ({
-      tarih: e.date.slice(0, 10), tur: e.type || "mock", blok: e.blockId || null,
+      tarih: e.date.slice(0, 10), tur: e.type || "mock", blok: e.blockName || null,
       puan: `${e.score}/${e.total}`, gecti: e.passed
     }));
 

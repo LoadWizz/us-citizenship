@@ -9,7 +9,7 @@
  *   q     : İngilizce soru (birebir)
  *   a     : kabul edilen İngilizce cevaplar (birebir)
  *   cat   : kategori kodu (aşağıdaki CATEGORIES)
- *   star  : true => 65/20 yıldızlı soru ("CORE — en yüksek çıkma olasılığı")
+ *   star  : true => resmî 65/20 listesindeki soru (daha sık çıktığı anlamına gelmez)
  *   dyn   : true => cevap seçim/atamayla değişebilir (testupdates uyarısı)
  *   pers  : kişiselleştirilmiş cevap anahtarı (settings'ten gelir) veya null
  *   note  : resmi ek not (varsa)

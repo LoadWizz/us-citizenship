@@ -108,7 +108,7 @@ const DB = (() => {
       const kvKeys = ["settings"];
       const kv = {};
       for (const k of kvKeys) kv[k] = await this.getKV(k);
-      return { version: 2, exportedAt: new Date().toISOString(), cards, exams, days, blocks, kv };
+      return { version: 2, blockScheme: BLOCK_SCHEME, exportedAt: new Date().toISOString(), cards, exams, days, blocks, kv };
     },
     async importAll(data) {
       if (!data || (data.version !== 1 && data.version !== 2)) throw new Error("Geçersiz yedek dosyası");
@@ -116,6 +116,9 @@ const DB = (() => {
       if (data.cards && data.cards.length) await this.putCards(data.cards);
       if (data.exams) for (const e of data.exams) await this.addExam(e);
       if (data.days)  for (const d of data.days) await tx("days", "readwrite", s => s.put(d));
+      /* eski (7 bloklu) yedek: Blocks.migrate() yeniden çevirsin */
+      await this.setKV("blocks_v7", null);
+      await this.setKV("blockScheme", data.blockScheme || null);
       if (data.blocks) for (const b of data.blocks) await this.putBlock(b);
       if (data.kv && data.kv.settings) await this.setKV("settings", data.kv.settings);
     }

@@ -39,7 +39,7 @@ const ExamView = {
       questions = await App.pickExamQuestions(20);
     } else {
       const states = await Blocks.getAllStates();
-      const unlocked = new Set(BLOCKS.filter(b => states.get(b.id).status !== "locked").flatMap(b => b.ids));
+      const unlocked = new Set(BLOCKS.filter(b => b.free || states.get(b.id).status !== "locked").flatMap(b => b.ids));
       const pool = QUESTIONS.filter(q => unlocked.has(q.id));
       questions = [...pool].sort(() => Math.random() - 0.5).slice(0, 20);
     }

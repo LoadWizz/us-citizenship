@@ -53,7 +53,7 @@ const BillingView = {
 
       !active ? h("div", { class: "card" },
         h("h3", {}, "Plan seç"),
-        h("p", { class: "small muted" }, "Şu an ücretsiz plandasın (Blok 1)."),
+        h("p", { class: "small muted" }, "Şu an ücretsiz plandasın (ilk 3 konu)."),
         h("button", { class: "btn btn-primary btn-big", onclick: () => UI.navigate("/paywall") }, "Planları Gör")) : null,
 
       h("div", { class: "card" },

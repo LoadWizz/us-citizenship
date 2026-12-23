@@ -12,7 +12,7 @@ Aşağıda karar → kanıt eşlemesi.
 | Cevabı yüksek sesle söyleme (TTS+mikrofon akışı) | Üretim etkisi (production effect) + sınav sözlü olduğu için birebir prova | MacLeod ve ark. 2010 |
 | Karma Tekrar: mühürlü bloklardan karışık quiz; çalışma kuyruğunda kategoriler daima karışık | Interleaving — bloklu çalışmadan üstün, benzer öğeleri ayırt etmeyi öğretir | Rohrer & Taylor 2007 |
 | "Ustalaşıldı" = FARKLI İKİ GÜNDE İngilizce doğru | Successive relearning — kriterli, oturumlar-arası yeniden öğrenme | Rawson & Dunlosky 2011 |
-| 7 blok + %85 eşik + sıradaki blok kilidi | Mastery learning — birimi geçmeden ilerlememek kalıcılığı belirgin artırır | Bloom 1968 (2-sigma bağlamı) |
+| 12 konu grubu + %85 eşik + sıradaki blok kilidi | Mastery learning — birimi geçmeden ilerlememek kalıcılığı belirgin artırır | Bloom 1968 (2-sigma bağlamı) |
 | İngilizce Mührü: bloğu tamamlamak için salt İngilizce test şart | Kodlama-geri getirme uyumu (transfer-appropriate processing) — pratik koşulu sınav koşuluna eşitlenir | Morris, Bransford & Franks 1977; Tulving & Thomson 1973 |
 | Türkçe destek: soru önce anadilde, anlam kurulunca İngilizce | İşleme derinliği — anlamlandırılmış içerik ezberden kalıcı | Craik & Lockhart 1972 |
 | Renkli benzersiz ipucu öbeği (soru başına TEK vurgu) | Von Restorff izolasyon etkisi + çift kodlama | von Restorff 1933; Paivio 1971 |
@@ -38,7 +38,7 @@ yanlılığı); 2025 testi için saha verisi henüz istatistiksel anlam taşıma
 
 **Bulgu 2 — tek resmî öncelik 65/20 ★listesi.** USCIS'in kendisi 20 soruyu yıldızlar
 (65 yaş + 20 yıl GC: yalnız bu 20'den 10 soru, 6 doğru, istediği dilde). Bu, USCIS'in
-"çekirdek bilgi" tanımıdır → Blok 1.
+"çekirdek bilgi" tanımıdır; genel sınavda daha sık çıktığını göstermez.
 
 **Sonuç — dürüst optimizasyon "tahmin" değil "beklenen değer"dir.** Seçim rastgele
 olduğuna göre kazanç, hangi sorunun geleceğini bilmekte değil, EN AZ EMEKLE EN ÇOK
@@ -46,7 +46,7 @@ SORUYU cevaplar hale gelmektedir. freq.js bunu üç katmanla kodlar:
 
 | Katman | Gerekçe |
 |---|---|
-| ★20 önce (Blok 1 + tanıtım önceliği +3) | USCIS'in kendi çekirdek seçkisi |
+| Yeni kartlar grubun hikâye sırasıyla gelir (v15; ★20 artık ayrı blok değil) | Konu bütünlüğü; ★ yalnız resmî 65/20 listesidir |
 | Kaldıraç kümeleri: aynı cevap birden çok soruda ("The President" 5 soru, "Declaration of Independence" 4, "Civil War" 3, "communism" 2, "Freed the slaves" 2, "Required by law" 2) + tek-hikâye kümeleri (yetkililer 8 soru, oy hakkı zinciri, bayrak çifti, Memorial/Veterans tuzağı, WWII üçlüsü) | Bir ezber → N soru: beklenen doğru/emek oranını maksimize eder; ÖĞRET kartında tek satır notla gösterilir (Gestalt/örgütleme: ilişkili öğeler birlikte kodlanınca hatırlama artar — Bower ve ark. 1969 kümeleme) |
 | Tek cevaplı kısa sorular önce (+1) | Sınav 12 doğruda biter: hızlı-kesin cevaplar tabanı kurar, riskli sorulara sıra gelmeden sınav biter (Hick yasası: seçenek azlığı = hız) |
 
@@ -72,7 +72,7 @@ CLINIC 2025 testi rehberi (cliniclegal.org). Erişim: 4 Tem 2026.
 ## Dürüst sınırlar
 
 - "%100 çıkacak soru" iddiası bilerek YOKTUR — USCIS soru frekansı yayınlamaz.
-  Blok 1'in ★20'si resmi 65/20 alt kümesidir; "en sağlam başlangıç seti" doğru çerçevedir.
+  ★20 yalnız resmî 65/20 alt kümesidir; ötekilerden daha sık çıktığına dair kanıt yoktur.
 - Renkli ipucu etkisi bireysel farklılık gösterir; motor her zaman test+aralık kalır.
 - Ses tanıma eşleştirmesi yardımcıdır; nihai değerlendirme kullanıcının kendi beyanıdır
   (gerçek mülakatta da memurun takdiridir).
