@@ -8,7 +8,7 @@
 const WizardView = {
   /* type: choice | date | number | state | time. when: hangi durumda sorulur */
   STEPS: [
-    { id: "lang", type: "choice", q: "Nasıl öğrenmek istersin?", opts: [["bilingual", "Türkçe destekli", "Önce Türkçe anlarsın, sonra İngilizce söylersin"], ["en", "Yalnız İngilizce", "Türkçe hiç görünmez"]], must: true },
+    { id: "lang", type: "choice", q: "Nasıl öğrenmek istersin?", opts: [["bilingual", "Türkçe destekli", "Önce Türkçe anlarsın, sonra İngilizce söylersin"], ["en", "Yalnız İngilizce", "Çeviri yalnız soruyu anlamadığında görünür"]], must: true },
     { id: "filed", type: "choice", q: "Vatandaşlık başvurusu (N-400) yaptın mı?", opts: [["no", "Henüz yapmadım"], ["yes", "Yaptım, görüşme günüm belli değil"], ["date", "Yaptım, görüşme günüm belli"]] },
     { id: "interview", type: "date", q: "Görüşme günün hangi tarih?", hint: "USCIS mektubunda yazar.", when: a => a.filed === "date" },
     { id: "before2025", type: "choice", q: "Başvurunu 20 Ekim 2025'ten önce mi yaptın?", opts: [["no", "Hayır, o gün ya da sonra"], ["yes", "Evet, daha önce"]], when: a => a.filed === "yes" || a.filed === "date" },
@@ -139,6 +139,9 @@ const WizardView = {
         h("p", { class: "muted small" }, "Verdiğin tarihlere göre başvurabileceğin en erken gün"),
         h("div", { class: "plan-big" }, Day.text(elig.earliest)),
         h("p", { class: "small" }, `${elig.basis} yıl ${Day.text(elig.fullDay)} günü doluyor. USCIS başvuruyu bundan en çok 90 gün önce kabul eder; daha erken gönderileni reddeder.`),
+        elig.earliest > Day.addDays(elig.fullDay, -90) ? h("p", { class: "small" }, a.birth && Day.addYears(a.birth, 18) === elig.earliest
+          ? "Tarih, 18 yaşını dolduracağın güne göre belirlendi: başvuru için en az 18 yaşında olmak gerekir."
+          : "Tarih, evliliğinin ve eşinin vatandaşlığının 3 yılı dolduğu güne göre belirlendi.") : null,
         h("p", { class: "small muted" }, "Göndermeden önce günü resmî sayfadan doğrula: ",
           h("a", { href: "https://www.uscis.gov/n-400", target: "_blank", rel: "noopener" }, "uscis.gov/n-400"))) : null,
       elig.notes.length ? h("div", { class: "card warn-card" }, elig.notes.map(n => h("p", { class: "small" }, n.text)),
@@ -149,7 +152,7 @@ const WizardView = {
           : "Verdiğin tarihlere göre İngilizce okuma, yazma ve konuşma sınavı istenmeyebilir. Vatandaşlık soruları kendi dilinde, tercümanla sorulur. Uygulama soruları Türkçe soracak."),
         h("p", { class: "small muted" }, "Kesin kural için: ", h("a", { href: "https://www.uscis.gov/citizenship/exceptions-and-accommodations", target: "_blank", rel: "noopener" }, "uscis.gov"), ". Seçimi Ayarlar'dan değiştirebilirsin.")) : null,
       h("div", { class: "card" }, h("h3", {}, "Günlük düzen"),
-        sched.mode === "later" ? row("128 soruya başlama", Day.text(sched.startDay)) : null,
+        sched.mode === "later" ? row("Sorulara başlama", Day.text(sched.startDay)) : null,
         row("Akşam", `${tm.evening} · ${sched.perDay} yeni soru, 15–20 dk`),
         row("Sabah", `${tm.morning} · tekrar, 5–10 dk`),
         +a.listen > 0 ? row("Gün içinde", `${a.listen} dk kulaklık, istersen`) : null,

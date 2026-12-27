@@ -608,6 +608,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 .teach-stage, .answer-box, #answer-area { display: flex; flex-direction: column; gap: 10px; }
 .officer-row { display: flex; align-items: center; gap: 10px; }
+.ai-note { display: block; font-size: .72rem; opacity: .85; }
 .officer-img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .officer-none { display: flex; align-items: center; justify-content: center; background: var(--ring-bg); font-size: 1.4rem; }
 .guess { min-height: 84px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }

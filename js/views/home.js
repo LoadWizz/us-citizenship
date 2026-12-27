@@ -21,7 +21,7 @@ const HomeView = {
     /* ---- plan satırı ---- */
     const line = sched.mode === "interview" ? `Görüşmeye ${sched.daysLeft} gün`
       : sched.mode === "after" ? "Görüşme günün geçti. Ayarlar'dan yeni durumu yazabilirsin."
-      : sched.mode === "later" && !stats.seen ? `128 soruya başlama günün: ${Day.text(sched.startDay)}`
+      : sched.mode === "later" && !stats.seen ? `Sorulara başlama günün: ${Day.text(sched.startDay)}`
       : sched.mode === "waiting" ? "Başvurun yapıldı. Kısa tekrarlarla bildiklerini koru."
       : elig.earliest && w.filed === "no" && elig.earliest > Day.key() ? `En erken başvuru günün: ${Day.text(elig.earliest)}` : null;
 

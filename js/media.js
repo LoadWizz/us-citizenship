@@ -43,7 +43,24 @@ const Media = (() => {
   /* Kulaklıkta kullanılabilecek sorular: hem soru hem cevap kaydı var */
   function listenable(q) { return !!clip(q.id, "q") && !!answerClip(q); }
 
-  return { data, officers, officer, newSession, of, clip, answerClip, scene, image, voiceIds, listenable };
+  /* Sesler ve resimler boş zamanda telefona iner; sonra internetsiz de çalışır */
+  function files() {
+    const out = [];
+    (function walk(x) { if (typeof x === "string") { if (x.startsWith("media/")) out.push(x); } else if (x && typeof x === "object") Object.values(x).forEach(walk); })(data);
+    return [...new Set(out)];
+  }
+  async function fetchAll() {
+    if (!navigator.serviceWorker || !navigator.serviceWorker.controller || !self.caches) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    const have = new Set((await (await caches.open("us-citizenship-media")).keys()).map(r => new URL(r.url).pathname.split("/").pop()));
+    for (const f of files()) {
+      if (have.has(f.split("/").pop())) continue;
+      try { const r = await fetch(f); if (!r.ok) return; await r.blob(); } catch (_) { return; }   /* internet yoksa sonraki açılışta sürer */
+    }
+  }
+  function sceneClip(qid) { const e = of(qid); return e ? e.sceneClip || null : null; }
+
+  return { files, fetchAll, sceneClip, data, officers, officer, newSession, of, clip, answerClip, scene, image, voiceIds, listenable };
 })();
 
 /* Tek konuşma kapısı: kayıt varsa kaydı çalar, yoksa telefonun sesi okur */

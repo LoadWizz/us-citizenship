@@ -92,7 +92,8 @@ const StudyView = {
     const o = Media.officer();
     return h("div", { class: "officer-row" },
       o && o.img ? h("img", { class: "officer-img", src: o.img, alt: "" }) : h("span", { class: "officer-img officer-none", "aria-hidden": "true" }, "👤"),
-      h("span", { class: "muted small" }, text));
+      h("span", { class: "muted small" }, text,
+        o && o.img ? h("span", { class: "ai-note" }, "Yapay zekâ ile yapıldı, resmî değildir") : null));
   },
 
   /* ================= ÖĞRET ================= */
@@ -180,7 +181,9 @@ const StudyView = {
     const text = sc && sc.text ? sc.text : q.hook;
     const pic = img ? h("img", { class: "scene-img", src: img, alt: (sc && sc.alt) || "" })
       : mn ? h("div", { class: "mnemo-card", html: mn.svg }) : null;
-    return h("div", { class: "card link-card" }, pic, h("div", { class: "link-text" }, text));
+    const clip = Media.sceneClip(q.id);
+    return h("div", { class: "card link-card" }, pic, h("div", { class: "link-text" }, text),
+      clip ? h("button", { class: "btn btn-outline btn-small", onclick: () => Voice.turkish(text, { clip }) }, "🔊 Dinle") : null);
   },
 
   /* ================= GEÇİŞ ================= */

@@ -179,7 +179,7 @@ const App = {
       if (c.state === "learning") learning++;
     }
     const newToday = Math.max(0, Math.min(this.settings.newPerDay - introducedToday, newCount));
-    return { due, learning, newCount, newToday, introducedToday, seen, masteredTotal, total: pool.length };
+    return { due, learning, newCount, newToday, introducedToday, seen, masteredTotal, total: QUESTIONS.filter(q => this.inList(q)).length };
   },
 
   async streak() {
@@ -320,14 +320,24 @@ const App = {
      * kullanıcı uygulamayı açtığında hep son sürümü görür. */
     if ("serviceWorker" in navigator) {
       try {
-        let refreshed = false;
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (refreshed) return;
-          refreshed = true;
+        /* İlk kurulumda yenileme yok (sihirbaz yarım kalırdı). Güncellemede yalnız
+         * ana sayfadayken yenilenir; çalışma ya da sınav ortasında beklenir. */
+        const hadOld = !!navigator.serviceWorker.controller;
+        let waiting = false;
+        const refresh = () => {
+          if (!waiting || !/^#?\/?(home)?$/.test(location.hash)) return;
+          waiting = false;
           location.reload();
+        };
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadOld || waiting) return;
+          waiting = true;
+          refresh();
         });
+        window.addEventListener("hashchange", refresh);
         const reg = await navigator.serviceWorker.register("sw.js");
         reg.update().catch(() => {});
+        navigator.serviceWorker.ready.then(() => setTimeout(() => Media.fetchAll(), 4000));
       } catch (e) { console.warn("SW kaydı başarısız (http üzerinden normaldir):", e.message); }
     }
   }
