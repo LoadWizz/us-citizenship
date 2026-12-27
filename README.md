@@ -1,7 +1,7 @@
 # 🇺🇸 US Citizenship — 2025 Vatandaşlık Sınavı Hazırlık PWA (Prod)
 
 2025 USCIS Naturalizasyon Yurttaşlık Testi (128 soru; 20 sorudan **12 doğru = geçer**; test **sözlü**) için
-tamamen çevrimdışı çalışan, telefona kurulabilen, **freemium abonelikli** mobil çalışma uygulaması.
+tamamen çevrimdışı çalışan, telefona kurulabilen, mobil çalışma uygulaması.
 Sorular/cevaplar İngilizce (sınav İngilizce); arayüz Türkçe; iki dilli öğrenme modu.
 
 **Canlı:** https://loadwizz.github.io/us-citizenship
@@ -17,32 +17,23 @@ cd ~/us-citizenship && python3 -m http.server 8000
 node backend/local-server.mjs
 ```
 
-## v2 Mimarisi — öğrenme sistemi
-
-- **12 konu grubu + iki kapılı mühür:** ilk 3 konu ücretsiz (30 soru). Grup
-  sınavı ≥%85 → **İngilizce Mührü** ≥%85 → sonraki blok açılır (Bloom mastery
-  + transfer-appropriate processing; deneme/mühür daima salt İngilizce).
-- **Benzersiz renkli ipucu:** 128 sorunun her birinde, soruyu bankada benzersiz
-  kılan anlamlı öbek vurgulu ("supreme" değil "law of the land" — cue overload
-  ilkesi). `js/cues.js` elle küre edildi, selfcheck programatik doğrular.
-- **İki dilli mod:** soru önce Türkçe sonra İngilizce (görsel+sesli); cevaplar
-  EN esaslı + TR karşılık. İspanyolca için paket mimarisi hazır (`js/lang.js`).
-- **Ustalık:** soru, FARKLI İKİ GÜNDE İngilizce doğru cevaplanınca "ustalaşıldı"
-  (successive relearning). Karma Tekrar mühürlü bloklardan karışık sorar (interleaving).
-
-## v2 Mimarisi — gelir sistemi
-
-- **Planlar** (`js/pricing.js`, davranışsal gerekçeler dosyada): Ücretsiz (ilk 3 konu)
-  · Hazırlık $8.99/ay–$49.99/yıl · Vatandaşlık $14.99/ay–$79.99/yıl (AI Koç +
-  Zayıflık Drili) · Ömür Boyu $129.
-- **Entitlement seam** (`js/entitlements.js`): Stripe aktif; Apple/Google IAP
-  stub'ları aynı kilide takılır (mağaza sürümleri için). 7 gün çevrimdışı grace.
-- **Backend** (`backend/`): Cloudflare Worker (sıfır bağımlılık) — checkout,
-  webhook (imza doğrulamalı), session-status, verify (JWT), restore, portal.
-  `local-server.mjs` aynı worker'ı Node'da MOCK Stripe ile koşar: anahtarsız
-  uçtan uca test. Gerçek anahtarlar yalnız `.env`/wrangler secret (repoda YOK).
-
 Sonra tarayıcıda: **http://localhost:8000**
+
+## Nasıl öğretir (v18)
+
+- **Bütün sorular açık.** 12 konunun sırası öneridir. Ödeme ekranları kapalıdır (`js/entitlements.js` içinde `PAYMENTS_ON`); kod durur.
+- **İlk açılış sihirbazı:** cevaplara göre en erken başvuru günü ve günlük düzen hesaplanır (`js/plan.js`). Cevaplar yalnız cihazda kalır.
+- **Yeni soru:** yalnız ses ve tahmin, anlam, bağ ve cevap, sonra sen söylersin. Günde 5 yeni soru.
+- **Tekrar:** 1, 3, 7, 14, 30 gün. "Biliyorsun" için 3 ayrı günde sesle doğru söylemek gerekir.
+- **Cevap kontrolü:** her sorunun kendi kuralı vardır (`js/accept.js`); ters anlam ve eksik sayı kabul edilmez.
+- **Dinle:** 15, 30 ya da 60 dakikalık tek ses dosyası telefonda kurulur, ekran kilitliyken de çalar. **Sesle çalış:** dokunmadan soru cevap.
+- **Ses ve resimler** (`media/`) yapay zekâ ile üretilmiştir, resmî değildir. Şimdilik 10 soruluk örnek vardır; ötekilerde telefonun sesi okur.
+
+## Testler
+
+```bash
+for t in matcher plan selfcheck listen; do node tests/$t.test.js; done
+```
 
 > **Telefonda kullanmak için (önemli):** Service worker ve "ana ekrana ekle" HTTPS (veya localhost) ister.
 > Aynı Wi-Fi'daki telefondan `http://<bilgisayar-ip>:8000` açılır ama çevrimdışı mod çalışmaz.
@@ -54,7 +45,6 @@ Sonra tarayıcıda: **http://localhost:8000**
 - **128 resmi soru** birebir PDF'ten; ★ **yıldızlı 20 soru** (resmî 65/20 listesi; daha sık çıktığı anlamına gelmez) etiketli
 - **Dinamik sorular** (23, 29, 30, 38, 39, 57, 61, 62) uyarı rozetli; Başkan/Vali/Senatör/Temsilci
   isimleri **Ayarlar'dan düzenlenebilir** (eyalet seçilince dolar, kalıcı gerçek değil)
-- **Aralıklı tekrar (SM-2)**: Tekrar/Zor/İyi/Kolay notlaması, kart başına aralık/kolaylık, IndexedDB'de kalıcı
 - **Aktif hatırlama + sözlü simülasyon**: soru TTS ile okunur (memur sesi), 🎤 ile sesli cevap +
   USCIS-tarzı esnek eşleştirme; API yoksa dokun-göster akışı
 - **Deneme Sınavı**: 20 soru (zayıflara + ★'lılara ağırlıklı), 12/20 eşiği, gerçekçi erken bitirme
@@ -85,7 +75,7 @@ js/data.js            128 soru + TR açıklama + hafıza kancası (tek gerçek k
 js/english-data.js    resmi okuma/yazma kelimeleri + dikte cümleleri
 js/interview-data.js  mülakat akışı, small talk, yemin, kontrol listesi
 js/db.js              IndexedDB sarmalayıcı (kartlar, ayarlar, sınavlar, streak)
-js/srs.js             SM-2 aralıklı tekrar zamanlayıcı
+js/srs.js             sabit aralıklı tekrar zamanlayıcı
 js/speech.js          TTS + STT + esnek cevap eşleştirme
 js/coach.js           Claude API entegrasyonu (sınav sonrası koç)
 js/selfcheck.js       veri bütünlüğü testleri
@@ -99,5 +89,5 @@ icons/                PWA ikonları
 - **Mülakattan önce** dinamik soruların cevaplarını doğrula:
   https://www.uscis.gov/citizenship/testupdates → sonra Ayarlar'daki isimleri güncelle.
 - Ses tanıma (🎤) en iyi Safari (iOS) ve Chrome'da çalışır; desteklenmeyen tarayıcıda uygulama
-  otomatik olarak dokun-göster akışına düşer.
+  sesini kaydeder, doğrusuyla karşılaştırıp kendin işaretlersin.
 - Bu uygulama resmi bir USCIS ürünü değildir; çalışma yardımcısıdır.
