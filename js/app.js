@@ -220,7 +220,7 @@ const App = {
     return { teach, review: [...due.filter(recent), ...due.filter(q => !recent(q))] };
   },
 
-  /* ---------- sınav soru seçimi (zayıflık + yıldız ağırlıklı; Erkan'ın kararı) ---------- */
+  /* ---------- sınav soru seçimi (zayıflık + yıldız ağırlıklı, ürün kararı) ---------- */
   async pickExamQuestions(n = this.examRules().ask) {
     const map = await this.cards();
     const weighted = this.pool().map(q => {

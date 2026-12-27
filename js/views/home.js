@@ -39,7 +39,7 @@ const HomeView = {
          stats.seen ? h("button", { class: "btn btn-outline", onclick: study("free") }, "Karışık 20 soru") : null];
 
     /* ---- konular ---- */
-    const LABEL = { learning: ["", ""], test_passed: ["İngilizce sınavı kaldı", "bstat-passed"], sealed: ["Tamamlandı ✓", "bstat-sealed"] };
+    const LABEL = { learning: ["", ""], test_passed: ["İngilizce sınavı kaldı", "bstat-passed"], sealed: ["Sınavı geçildi ✓", "bstat-sealed"] };
     const current = await Blocks.current();
     const rows = BLOCKS.map(b => {
       const st = states.get(b.id), m = Blocks.masteryOf(b, cards), [label, cls] = LABEL[st.status] || LABEL.learning;
@@ -53,12 +53,25 @@ const HomeView = {
         h("div", { class: "block-chev" }, "›"));
     });
 
+    /* ---- onay bekleyen sesli örnek (manifestte sample:true iken görünür) ---- */
+    let sample = null;
+    if (Media.data.sample) {
+      const ids = Object.keys(Media.data.q).map(Number), pic = ids.filter(id => Media.scene(id)), plain = ids.filter(id => !Media.scene(id));
+      const open = (list, voice) => () => { StudyView.sampleIds = list; StudyView.sampleVoice = voice; StudyView.targetBlock = null; StudyView.mode = "sample"; UI.navigate("/study"); };
+      sample = h("div", { class: "card" }, h("h3", {}, "Yeni sesler: 10 soruluk örnek"),
+        h("p", { class: "small muted" }, "Resimlide kadın, resimsizde erkek memur sorar. Hangisi daha çok aklında kaldı?"),
+        h("div", { class: "row-btns" },
+          h("button", { class: "btn btn-outline", onclick: open(pic, "f") }, `Resimli ${pic.length} soru`),
+          h("button", { class: "btn btn-outline", onclick: open(plain, "m") }, `Resimsiz ${plain.length} soru`)));
+    }
+
     const listenN = App.pool().filter(q => cards.get(q.id).seen > 0 && Media.listenable(q)).length;
     root.appendChild(h("div", { class: "page home" },
       h("div", { class: "home-main" },
         h("div", { class: "hero" }, h("h1", {}, "🇺🇸 US Citizenship"), line ? h("p", { class: "sub" }, line) : null),
         banners.slice(0, 2),
         jobCards,
+        sample,
         h("div", { class: "row-btns" },
           h("button", { class: "btn btn-outline", onclick: () => UI.navigate("/listen") }, "🎧 Dinle", h("div", { class: "btn-sub" }, listenN ? "Telefon cepte" : "Kulaklıkla")),
           h("button", { class: "btn btn-outline", onclick: () => UI.navigate("/voice") }, "🗣️ Sesle çalış", h("div", { class: "btn-sub" }, "Dokunmadan"))),

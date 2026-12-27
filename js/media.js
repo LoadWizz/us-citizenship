@@ -21,7 +21,7 @@ const Media = (() => {
     if (!sessionVoice) sessionVoice = all[Math.floor(Math.random() * all.length)].id;
     return all.find(v => v.id === sessionVoice) || all[0];
   }
-  function newSession() { sessionVoice = null; }
+  function newSession(voiceId = null) { sessionVoice = voiceId; }
 
   function of(qid) { return data.q[qid] || null; }
   /* kind: "q" soru | "a" cevap. İstenen ses yoksa var olan başka ses. */

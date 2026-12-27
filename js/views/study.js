@@ -15,8 +15,9 @@
 "use strict";
 
 const StudyView = {
-  mode: "auto",            // auto | new | review | extra | free
+  mode: "auto",            // auto | new | review | extra | free | sample
   targetBlock: null,
+  sampleIds: [],           // yalnız "sample": onay bekleyen sesli örnek
   MAX_TRIES: 6,
 
   leave() { clearTimeout(this.timer); this.timer = null; if (this.kara) Karaoke.stop(this.kara); this.kara = null; Recorder.cancel(); this.alive = false; },
@@ -35,13 +36,15 @@ const StudyView = {
     this.free = mode === "free";
     this.stats = { asked: 0, right: 0, taught: 0 };
     this.queue = []; this.tIdx = 0;
-    Media.newSession();
+    Media.newSession(mode === "sample" ? this.sampleVoice : null);
 
     if (this.free) {
       const cards = await App.cards();
       const seen = App.pool().filter(q => cards.get(q.id).seen > 0);
       this.teach = [];
       this.queue = App.shuffle(seen).slice(0, 20).map(q => ({ q, left: 1, tries: 0 }));
+    } else if (mode === "sample") {
+      this.teach = this.sampleIds.map(id => QUESTIONS.find(q => q.id === id)).filter(q => q && App.hasAnswer(q));
     } else {
       const { teach, review } = await App.buildStudyQueues({ blockId: this.targetBlock, extra: mode === "extra" || !!this.targetBlock });
       this.teach = mode === "review" ? [] : teach;
