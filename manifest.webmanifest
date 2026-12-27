@@ -1,11 +1,10 @@
 {
   "name": "US Citizenship",
   "short_name": "US Citizenship",
-  "description": "2025 USCIS Vatandaşlık Sınavı hazırlık uygulaması — 128 soru, aralıklı tekrar, sözlü simülasyon",
+  "description": "ABD vatandaşlık sınavına Türkçe anlayarak, İngilizce söyleyerek hazırlan.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#0f1117",
   "theme_color": "#2563eb",
   "lang": "tr",

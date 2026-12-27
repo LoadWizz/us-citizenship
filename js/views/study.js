@@ -1,484 +1,335 @@
 /* =========================================================================
- * views/study.js — Çalışma: adım adım ÖĞRET + mikrofon-öncelikli TEST
- * (5 Tem 2026 — Erkan'ın akış tarifi birebir)
+ * views/study.js — Çalışma: öğret, sonra sor
  *
- * İKİ NET FAZ (karışık kuyruk karmaşası bitti):
- *  ÖĞRET — bugünün yeni kartları, adım adım AÇILAN ekran:
- *    1) Yalnız Türkçe soru (istersen 🔊 Türkçe dinle) → "İngilizce sor"
- *    2) İngilizce soru + renkli kritik kelimeler + "sesli dinlerken bu
- *       kelimelere dikkat" — henüz ses de cevap da yok
- *    3) "Sesli oku" → karaoke şeridi kelime kelime ilerler
- *    4) "Tekrar dinle" ya da "Cevabı ver"
- *    5) Cevap metni + karaoke dinleme (istediği kadar tekrar)
- *  GEÇİŞ — "şimdi test" ekranı; kullanıcı ne olacağını BİLİR.
- *  TEST — Türkçe yok. İngilizce soru + karaoke; cevap MİKROFONLA:
- *    ses biter → dinleme başlar → hüküm: Doğru! / eşleşmedi.
- *    "yakın" hükümde telaffuz parlatma önerilir (heceleme + yavaş dinleme).
- *    Not butonu yok: "Bu soruyu öğrendim" / "Çalışırken tekrar sor".
- *    Yanlışta kart oturum bitmeden yeniden sorulur (doğrulanana kadar).
+ * ÖĞRET (yeni soru, PLAN 4A):
+ *   1) Memur sorar, yazı yok. "Sence ne?" 4 saniye tahmin
+ *   2) Türkçe anlam, anahtar kelime renkli
+ *   3) Bağ (resim ya da kısa ipucu) + cevap iki kez sesli
+ *   4) Her şey kapanır, sen söylersin
+ *   Buradaki "Devam" düğmeleri hiçbir şeyi DOĞRU SAYMAZ.
  *
- * Ekranda İÇ JARGON YOK. Her hüküm App.logAttempt ile kaydedilir.
+ * SOR: yeni sorular 3 kez, tekrarlar 1 kez doğru söylenene kadar sorulur;
+ *   aynı soru araya başka soru girmeden gelmez. Günün ilk sonucu tekrar
+ *   gününü belirler. Bilinemeyince "Ne oldu?" sorulur, her sebebe ayrı çalışma.
  * ========================================================================= */
 "use strict";
 
 const StudyView = {
-  teach: [], review: [], tIdx: 0, rIdx: 0, phase: "teach",
-  taughtToday: [], stats: null, targetBlock: null, freeMode: false,
-  kara: null, karaAns: null,
+  mode: "auto",            // auto | new | review | extra | free
+  targetBlock: null,
+  MAX_TRIES: 6,
+
+  leave() { clearTimeout(this.timer); this.timer = null; if (this.kara) Karaoke.stop(this.kara); this.kara = null; Recorder.cancel(); this.alive = false; },
+  stopAll() { clearTimeout(this.timer); this.timer = null; if (this.kara) Karaoke.stop(this.kara); Speech.stopSpeaking(); Speech.stopListening(); },
+
+  qText(q) { const n = Lang.native(q, "tr"); return App.settings.nativeCivics && n ? n.q : q.q; },
+  ask(q, card, onend) {
+    if (App.settings.nativeCivics) return Voice.turkish(this.qText(q), { onend });
+    return Karaoke.play(this.kara, { rate: App.rateForCard(card), clip: Media.clip(q.id, "q"), onend });
+  },
 
   async render(root) {
     const { h } = UI;
-    this.root = root;
-    this.freeMode = false;
-    this.taughtToday = [];
-    this.stats = { done: 0, correct: 0, learned: 0 };
-    const block = this.targetBlock ? Blocks.byId(this.targetBlock) : await Blocks.current();
-    const { teach, review } = await App.buildStudyQueues({ blockId: block ? block.id : null });
-    this.teach = teach; this.review = review;
-    this.tIdx = 0; this.rIdx = 0;
-    this.phase = teach.length ? "teach" : "review";
+    this.root = root; this.alive = true; this.transitioned = false;
+    const mode = this.mode; this.mode = "auto";
+    this.free = mode === "free";
+    this.stats = { asked: 0, right: 0, taught: 0 };
+    this.queue = []; this.tIdx = 0;
+    Media.newSession();
 
-    if (!teach.length && !review.length) {
-      root.appendChild(h("div", { class: "page center-page" },
-        h("div", { class: "big-emoji" }, "🎉"),
-        h("h2", {}, "Bugünlük bitti!"),
-        h("p", { class: "muted" }, "Tekrar edilecek kart yok. Konu sınavına girebilir veya serbest tekrar yapabilirsin."),
-        block ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = block.id; UI.navigate("/block"); } }, `${block.icon} ${block.name} bloğuna git`) : null,
-        h("button", { class: "btn btn-outline btn-big", onclick: () => this.freeSession() }, "🔁 Serbest Tekrar (20 kart)"),
-        h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "← Ana sayfa")
-      ));
-      return;
+    if (this.free) {
+      const cards = await App.cards();
+      const seen = App.pool().filter(q => cards.get(q.id).seen > 0);
+      this.teach = [];
+      this.queue = App.shuffle(seen).slice(0, 20).map(q => ({ q, left: 1, tries: 0 }));
+    } else {
+      const { teach, review } = await App.buildStudyQueues({ blockId: this.targetBlock, extra: mode === "extra" || !!this.targetBlock });
+      this.teach = mode === "review" ? [] : teach;
+      this.queue = mode === "new" || mode === "extra" ? [] : review.map(q => ({ q, left: 1, tries: 0 }));
     }
+    this.total = this.teach.length;
+    if (!this.teach.length && !this.queue.length) return this.renderEmpty();
     this.renderNext();
   },
 
-  async freeSession() {
-    const states = await Blocks.getAllStates();
-    const unlocked = new Set(BLOCKS.filter(b => states.get(b.id).status !== "locked").flatMap(b => b.ids));
-    const cards = await App.cards();
-    const pool = QUESTIONS.filter(q => {
-      const c = cards.get(q.id) || {};
-      return (unlocked.has(q.id) || c.seen > 0) && !c.learned;
-    });
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    this.teach = [];
-    this.review = pool.slice(0, 20);
-    this.tIdx = 0; this.rIdx = 0;
-    this.phase = "review";
-    this.freeMode = true;
-    this.taughtToday = [];
-    this.stats = { done: 0, correct: 0, learned: 0 };
-    this.renderNext();
+  async renderEmpty() {
+    const { h } = UI;
+    const st = await App.planStats();
+    this.targetBlock = null;
+    this.root.appendChild(h("div", { class: "page center-page" },
+      h("div", { class: "big-emoji" }, "✅"),
+      h("h2", {}, "Bugünlük bitti"),
+      h("p", { class: "muted" }, st.newCount ? "Bugünün yeni soruları ve tekrarları tamam. Yarın devam." : "Bütün soruları gördün. Günü gelen soru yok."),
+      st.newCount ? h("button", { class: "btn btn-outline btn-big", onclick: () => this.again("extra") }, `${Math.min(App.settings.newPerDay, st.newCount)} yeni soru daha öğren`) : null,
+      st.seen ? h("button", { class: "btn btn-outline btn-big", onclick: () => this.again("free") }, "Karışık 20 soru tekrar et") : null,
+      h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "← Ana sayfa")));
   },
-
-  cleanup() {
-    Speech.stopSpeaking();
-    Speech.stopListening();
-    if (this.kara) Karaoke.stop(this.kara);
-    if (this.karaAns) Karaoke.stop(this.karaAns);
-    this.kara = this.karaAns = null;
-  },
+  again(mode) { this.mode = mode; this.root.innerHTML = ""; this.render(this.root); },
 
   renderNext() {
-    this.cleanup();
-    if (this.phase === "teach") {
-      if (this.tIdx < this.teach.length) return this.renderTeach(this.teach[this.tIdx]);
-      /* ÖĞRET bitti → geçiş ekranı, sonra TEST (öğretilenler + tekrarlar) */
-      if (this.taughtToday.length || this.review.length) return this.renderTransition();
-      return this.renderSummary();
-    }
-    if (this.rIdx < this.review.length) return this.renderRecall(this.review[this.rIdx]);
+    this.stopAll();
+    if (!this.alive) return;
+    if (this.tIdx < this.teach.length) return this.renderTeach(this.teach[this.tIdx]);
+    if (this.stats.taught && !this.transitioned) { this.transitioned = true; return this.renderTransition(); }
+    if (this.queue.length) return this.renderRecall(this.queue.shift());
+    this.transitioned = false;
     return this.renderSummary();
   },
 
-  topBar(label, pos, total) {
+  topBar(label, frac) {
     const { h } = UI;
     return [
       h("div", { class: "study-top" },
-        h("button", { class: "btn btn-ghost small-btn", onclick: () => { this.targetBlock = null; this.cleanup(); UI.navigate("/home"); } }, "← Çık"),
-        h("span", { class: "muted" }, `${label} ${pos} / ${total}`),
+        h("button", { class: "btn btn-ghost small-btn", onclick: () => { this.targetBlock = null; UI.navigate("/home"); } }, "← Çık"),
+        h("span", { class: "muted" }, label),
         h("span", { style: { width: "52px" } })),
-      h("div", { class: "progressbar" }, h("div", { class: "progressbar-fill", style: { width: `${((pos - 1) / Math.max(1, total)) * 100}%` } }))
+      h("div", { class: "progressbar" }, h("div", { class: "progressbar-fill", style: { width: `${Math.round(frac * 100)}%` } }))
     ];
   },
 
-  /* ================= ÖĞRET — adım adım açılan kart ================= */
+  officerRow(text) {
+    const { h } = UI;
+    const o = Media.officer();
+    return h("div", { class: "officer-row" },
+      o && o.img ? h("img", { class: "officer-img", src: o.img, alt: "" }) : h("span", { class: "officer-img officer-none", "aria-hidden": "true" }, "👤"),
+      h("span", { class: "muted small" }, text));
+  },
+
+  /* ================= ÖĞRET ================= */
   renderTeach(q) {
     const { h } = UI;
     const root = this.root;
     root.innerHTML = "";
-    const bilingual = App.isBilingual();
     const nat = Lang.native(q, "tr");
-    const cue = CUES[q.id];
-    const pairs = Lang.answerPairs(q, App.settings.officials, "tr");
-    const heroes = pairs.filter(p => p.best);
-    const heroList = heroes.length ? heroes : pairs;
+    const showTr = App.isBilingual() || App.settings.nativeCivics;
+    const stage = h("div", { class: "teach-stage" });
+    root.appendChild(h("div", { class: "page" }, ...this.topBar(`Yeni soru ${this.tIdx + 1} / ${this.teach.length}`, this.tIdx / this.teach.length), stage));
+    const put = (...els) => { this.stopAll(); stage.innerHTML = ""; els.flat().filter(Boolean).forEach(e => stage.appendChild(e)); UI.tapGuard(stage, 350); };
+    const next = (label, fn) => h("button", { class: "btn btn-primary btn-big", "data-key": "enter", onclick: fn }, label);
+    const replay = fn => Voice.available() ? h("button", { class: "btn btn-outline btn-big", "data-key": "r", onclick: fn }, "🔊 Tekrar dinle") : null;
+    this.kara = Karaoke.line(this.qText(q), App.settings.nativeCivics ? {} : { cue: CUES[q.id], cat: q.cat });
 
-    const steps = h("div", {});
-    root.appendChild(h("div", { class: "page" },
-      ...this.topBar("Öğren", this.tIdx + 1, this.teach.length),
-      h("div", { class: "teach-label" }, "🆕 Yeni soru — önce öğren"),
-      steps
-    ));
-
-    /* ---- Adım 1: SADECE Türkçe soru + eş zamanlı sesli okuma ----
-     * (6 Tem — Erkan: "ekrana sadece türkçe soru getir, sadece türkçe metin,
-     * eş zamanlı sesli okuma, altında soruyu İngilizce sor BUTONU") */
-    const stepTR = () => {
-      const kTR = Karaoke.line(nat.q, { cue: nat.cue, cat: q.cat });
-      const box = h("div", { class: "card qcard" },
-        q.dyn ? UI.dynBadge() : null,
-        h("div", { class: "qtext qtext-native", lang: "tr" }, kTR.el),
-        h("button", {
-          class: "btn btn-primary btn-big",
-          onclick: () => { Karaoke.stop(kTR); stepEN(); }
-        }, "Soruyu İngilizce Sor →"));
-      steps.appendChild(box);
-      /* kart açılır açılmaz Türkçe okunur; şerit metni kelime kelime izler */
-      Karaoke.play(kTR, { lang: "tr", rate: App.rateFor("tr") });
-      UI.tapGuard(box);
-    };
-
-    /* ---- Adım: İngilizce soru + kritik kelimeler (ses henüz yok) ---- */
-    const stepEN = () => {
-      this.kara = Karaoke.line(q.q, { cue, cat: q.cat });
-      const listenBtnRow = h("div", { class: "step-btns", id: "teach-listen-row" },
-        Speech.ttsAvailable
-          ? h("button", { class: "btn btn-primary", onclick: () => playQuestion() }, "Sesli Oku")
-          : h("button", { class: "btn btn-primary", onclick: () => stepAnswer() }, "Cevabı Ver →"));
-      const box = h("div", { class: "card qcard" },
-        h("div", { class: "qtext", lang: "en" }, this.kara.el),
-        h("div", { class: "attention-line" },
-          "🎧 Sesli dinlerken ",
-          h("span", { class: `cue cue-${q.cat}` }, cue),
-          " kelimelerine dikkat et — bunları duyduğunda cevap aklına gelsin."),
-        listenBtnRow);
-      steps.appendChild(box);
-      /* önceki adımın butonlarını kilitle */
-      const prev = steps.children[steps.children.length - 2];
-      if (prev) prev.querySelectorAll(".step-btns .btn").forEach(b => b.disabled = true);
-      box.scrollIntoView({ behavior: "smooth", block: "start" });
-      UI.tapGuard(box);
-    };
-
-    /* ---- Adım: karaoke okuma → tekrar dinle / cevabı ver ---- */
-    let asked = false;
-    const playQuestion = () => {
-      Karaoke.play(this.kara, {
-        rate: App.settings.ttsRate,
-        onend: () => { if (!asked) { asked = true; afterListen(); } }
-      });
-    };
-    const afterListen = () => {
-      const row = document.getElementById("teach-listen-row");
-      if (!row) return;
-      row.innerHTML = "";
-      row.appendChild(UI.h("button", { class: "btn btn-outline", onclick: () => playQuestion() }, "Soruyu Tekrar Dinle"));
-      row.appendChild(UI.h("button", { class: "btn btn-primary", onclick: () => stepAnswer() }, "Cevabı Ver →"));
-      UI.tapGuard(row);
-    };
-
-    /* ---- Adım: cevap + karaoke dinleme ---- */
-    const stepAnswer = () => {
-      Speech.stopSpeaking();
-      const catColor = CATEGORIES[q.cat].color;
-      const heroLines = heroList.map(p => {
-        const k = Karaoke.line(p.en, {});
-        return { k, p, el: UI.h("div", { class: "answer-hero" },
-          UI.h("div", { class: `hero-text cue-${q.cat}`, lang: "en" }, k.el),
-          p.nat ? UI.h("div", { class: "hero-nat", lang: "tr" }, p.nat) : null) };
-      });
-      const others = heroes.length ? pairs.filter(p => !p.best) : [];
-
-      const playAnswers = (i = 0) => {
-        if (i >= heroLines.length) return;
-        this.karaAns = heroLines[i].k;
-        Karaoke.play(heroLines[i].k, { rate: App.settings.ttsRate, onend: () => playAnswers(i + 1) });
+    /* 1) yalnız ses + tahmin */
+    const step1 = () => {
+      const guess = h("div", { class: "guess" });
+      const startGuess = () => {
+        if (!this.alive || guess.firstChild) return;
+        guess.appendChild(h("h2", {}, "Sence cevap ne?"));
+        guess.appendChild(h("div", { class: "guess-bar" }, h("div", { class: "guess-fill" })));
+        this.timer = setTimeout(step2, 4000);
       };
-      const natTexts = heroList.map(p => p.nat).filter(Boolean);
-
-      const box = UI.h("div", { class: "card acard" },
-        heroLines.map(x => x.el),
-        others.length ? UI.h("div", { class: "answer-others" },
-          UI.h("div", { class: "others-label" }, "Bunlar da kabul edilir:"),
-          UI.h("ul", { class: "others-list", lang: "en" }, others.map(p => UI.h("li", {}, p.en)))) : null,
-        q.dyn ? UI.dynBadge() : null,
-        q.note ? UI.h("div", { class: "anote muted small" }, "ℹ️ " + q.note) : null,
-        UI.h("div", { class: "step-btns" },
-          Speech.ttsAvailable ? UI.h("button", { class: "btn btn-outline", onclick: () => playAnswers(0) }, "Cevabı Dinle") : null,
-          (Speech.ttsAvailable && Speech.hasVoice("tr") && natTexts.length)
-            ? UI.h("button", { class: "btn btn-outline", onclick: () => Speech.speak(natTexts.join(". "), { lang: "tr", rate: App.rateFor("tr") }) }, "Türkçesini Dinle")
-            : null));
-
-      steps.appendChild(box);
-      if (FREQ.noteOf(q.id)) steps.appendChild(UI.h("div", { class: "leverage-line" }, "💡 " + FREQ.noteOf(q.id)));
-      const mn = MNEMO.of(q.id);
-      if (mn) steps.appendChild(UI.h("div", { class: "card mnemo-card", html: mn.svg }));
-      steps.appendChild(UI.h("button", {
-        class: "btn btn-primary btn-big",
-        onclick: async () => {
-          this.cleanup();
-          await App.gradeCard(q.id, 2, { enMode: !App.isBilingual() });
-          this.taughtToday.push(q);
-          this.stats.done++;
-          this.tIdx++;
-          this.renderNext();
-        }
-      }, "Devam →"));
-      const row = document.getElementById("teach-listen-row");
-      if (row) row.querySelectorAll(".btn").forEach(b => { if (b.textContent.includes("Cevabı Ver")) b.disabled = true; });
-      box.scrollIntoView({ behavior: "smooth", block: "start" });
-      UI.tapGuard(box);
+      const speak = () => { clearTimeout(this.timer); guess.innerHTML = ""; this.ask(q, null, startGuess); };
+      put(h("div", { class: "card qcard center" }, this.officerRow("Memur soruyor. Yalnız dinle."), guess),
+        replay(speak), next("Anlamını göster →", step2));
+      speak();
     };
 
-    if (bilingual && nat) stepTR(); else stepEN();
+    /* 2) anlam */
+    const step2 = () => {
+      const kara = Karaoke.line(this.qText(q), App.settings.nativeCivics ? {} : { cue: CUES[q.id], cat: q.cat });
+      const speakTr = () => { if (nat && showTr) Voice.turkish(nat.q, { clip: (Media.of(q.id) || {}).tr }); };
+      put(h("div", { class: "card qcard" },
+          h("div", { class: "qtext", lang: App.settings.nativeCivics ? "tr" : "en" }, kara.el),
+          nat && showTr && !App.settings.nativeCivics ? h("div", { class: "qtext qtext-native", lang: "tr", html: Lang.qHTMLNative(q, "tr") }) : null,
+          !App.settings.nativeCivics ? h("p", { class: "small muted" }, "Renkli kelimeleri duyunca bu soru olduğunu anla.") : null),
+        h("div", { class: "step-btns" },
+          h("button", { class: "btn btn-outline", "data-key": "r", onclick: () => { this.kara = kara; this.ask(q, null); } }, "🔊 Soruyu dinle")),
+        next("Cevabı öğren →", step3));
+      speakTr();
+    };
+
+    /* 3) bağ + cevap iki kez */
+    const step3 = () => {
+      const twice = () => Voice.answer(q, { onend: () => { this.timer = setTimeout(() => this.alive && Voice.answer(q), 700); } });
+      const speak = () => { clearTimeout(this.timer); App.settings.nativeCivics ? this.speakNative(q) : twice(); };
+      put(this.linkCard(q), UI.answerCard(q, { natLang: showTr ? "tr" : null }),
+        FREQ.noteOf(q.id) ? h("div", { class: "leverage-line" }, "💡 " + FREQ.noteOf(q.id)) : null,
+        replay(speak), next("Şimdi ben söyleyeyim →", step4));
+      speak();
+    };
+
+    /* 4) her şey kapanır, sen söylersin */
+    const step4 = () => {
+      const after = (ok) => {
+        this.stats.taught++;
+        this.queue.push({ q, left: ok ? 2 : 3, tries: 0, isNew: true });
+        this.tIdx++;
+        this.renderNext();
+      };
+      const box = AnswerBox.mount(q, { mode: "teach",
+        onDone: r => r.ok ? put(h("div", { class: "verdict verdict-ok" }, "✅ Oldu"), UI.answerCard(q, { natLang: showTr ? "tr" : null }), next("Devam →", () => after(true)))
+                          : step3(),
+        onGiveUp: () => put(UI.answerCard(q, { natLang: showTr ? "tr" : null }), h("p", { class: "small muted center" }, "Sorun değil. Birazdan yine soracağım."),
+          h("button", { class: "btn btn-outline btn-big", onclick: step4 }, "Bir daha deneyeyim"), next("Devam →", () => after(false))) });
+      put(h("div", { class: "card qcard" }, h("div", { class: "qtext", lang: App.settings.nativeCivics ? "tr" : "en" }, this.qText(q)), h("p", { class: "muted" }, "Cevabı şimdi sen söyle.")), box.el);
+      this.timer = setTimeout(() => box.listen(), 400);
+    };
+    step1();
   },
 
-  /* ================= GEÇİŞ — öğret bitti, test başlıyor ================= */
+  speakNative(q) {
+    const n = Lang.native(q, "tr"), pairs = Lang.answerPairs(q, App.settings.officials, "tr");
+    const list = (pairs.some(p => p.best) ? pairs.filter(p => p.best) : pairs);
+    if (n) Voice.turkish(list.map(p => p.nat || p.en).join(". "));
+  },
+
+  /* Tek araç: üretilmiş sahne/resim > çizim > kısa ipucu */
+  linkCard(q) {
+    const { h } = UI;
+    const sc = Media.scene(q.id), img = Media.image(q.id), mn = MNEMO.of(q.id);
+    const text = sc && sc.text ? sc.text : q.hook;
+    const pic = img ? h("img", { class: "scene-img", src: img, alt: (sc && sc.alt) || "" })
+      : mn ? h("div", { class: "mnemo-card", html: mn.svg }) : null;
+    return h("div", { class: "card link-card" }, pic, h("div", { class: "link-text" }, text));
+  },
+
+  /* ================= GEÇİŞ ================= */
   renderTransition() {
     const { h } = UI;
-    const root = this.root;
-    root.innerHTML = "";
-    /* bugün öğretilenler test kuyruğuna karışır */
-    this.review = [...this.review, ...this.taughtToday];
-    for (let i = this.review.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [this.review[i], this.review[j]] = [this.review[j], this.review[i]];
-    }
-    this.taughtToday = [];
-    this.phase = "review";
-    this.rIdx = 0;
-    root.appendChild(h("div", { class: "page center-page" },
-      h("div", { class: "big-emoji" }, "🎯"),
-      h("h2", {}, "Şimdi test zamanı"),
-      h("p", { class: "muted" }, `${this.review.length} soru soracağım — az önce öğrendiklerin ve tekrarı gelenler. Bundan sonrası yalnız İngilizce: gerçek sınavdaki gibi soruyu dinleyip cevabı SESLİ vereceksin.`),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => this.renderNext() }, "▶ Başla"),
-      h("button", { class: "btn btn-ghost", onclick: () => { this.cleanup(); UI.navigate("/home"); } }, "Sonra devam ederim")
-    ));
+    this.root.innerHTML = "";
+    this.queue = this.spread(this.queue);
+    const nw = this.queue.filter(x => x.isNew).length, old = this.queue.length - nw;
+    this.root.appendChild(h("div", { class: "page center-page" },
+      h("h2", {}, "Şimdi sen söyle"),
+      h("p", { class: "muted" }, `${nw} yeni soru${old ? ` ve ${old} tekrar` : ""}. ${App.settings.nativeCivics ? "" : "Bundan sonrası yalnız İngilizce. "}Yeni soruları araya başka sorular girerek birkaç kez soracağım.`),
+      h("button", { class: "btn btn-primary btn-big", "data-key": "enter", onclick: () => this.renderNext() }, "Başla"),
+      h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "Sonra")));
+  },
+  /* Yeni soruları tekrarların arasına dağıt */
+  spread(list) {
+    const nw = App.shuffle(list.filter(x => x.isNew)), old = list.filter(x => !x.isNew), out = [];
+    while (nw.length || old.length) { if (nw.length) out.push(nw.shift()); if (old.length) out.push(old.shift()); }
+    return out;
   },
 
-  /* ================= TEST — mikrofon öncelikli, salt İngilizce ================= */
-  renderRecall(q) {
+  /* ================= SOR ================= */
+  async renderRecall(item) {
     const { h } = UI;
+    const { q } = item;
     const root = this.root;
     root.innerHTML = "";
-    const answers = effectiveAnswers(q, App.settings.officials);
-    const cue = CUES[q.id];
-    this.kara = Karaoke.line(q.q, { cue, cat: q.cat });
-    this.recallStart = Date.now();
-
-    const status = h("div", { class: "speech-status", id: "speech-status" });
-    const actionRow = h("div", { class: "step-btns", id: "recall-actions" },
-      Speech.ttsAvailable
-        ? h("button", { class: "btn btn-primary", id: "ask-btn", onclick: () => this.askAloud(q, answers) }, "🔊 Sesli sor")
-        : null,
-      Speech.micUsable() && !Speech.ttsAvailable
-        ? h("button", { class: "btn btn-primary", onclick: () => this.listenFor(q, answers) }, "🎤 Cevabı söyle")
-        : null);
-    const answerArea = h("div", { id: "answer-area" },
-      h("button", { class: "btn btn-ghost", onclick: () => this.reveal(q, answers, { viaShow: true }) }, "Cevabı göster"));
-
+    const card = (await App.cards()).get(q.id);
+    if (!this.alive) return;
+    item.tries++;
+    this.stats.asked++;
+    this.kara = Karaoke.line(this.qText(q), App.settings.nativeCivics ? {} : { cue: CUES[q.id], cat: q.cat });
+    const textBox = h("div", { class: "qtext", lang: App.settings.nativeCivics ? "tr" : "en" }, this.kara.el);
+    const hideText = card.state === "review" && card.stage >= 2 && Voice.available() && !App.settings.nativeCivics;
+    const showBtn = h("button", { class: "btn btn-ghost small-btn", "data-key": "t", onclick: () => { textBox.style.display = ""; showBtn.remove(); } }, "Yazısını göster");
+    if (hideText) textBox.style.display = "none";
+    const area = h("div", { id: "answer-area" });
+    const box = AnswerBox.mount(q, { mode: this.free ? "free" : "study",
+      onDone: r => this.result(item, area, r),
+      onGiveUp: st => this.result(item, area, { ok: false, spoken: false, gaveUp: true, heard: st.lastHeard, confusedWith: st.confusedWith }) });
+    area.appendChild(box.el);
+    const speak = () => { Speech.stopListening(); this.ask(q, card, () => { this.timer = setTimeout(() => box.listen(), 350); }); };
+    const left = this.queue.length + 1;
     root.appendChild(h("div", { class: "page" },
-      ...this.topBar("Test", this.rIdx + 1, this.review.length),
+      ...this.topBar(`Kalan ${left}`, this.stats.asked / (this.stats.asked + left)),
       h("div", { class: "card qcard" },
-        q.dyn ? UI.dynBadge() : null,
-        h("div", { class: "qtext", lang: "en" }, this.kara.el),
-        actionRow,
-        status),
-      answerArea
-    ));
-    UI.tapGuard(answerArea);
-  },
-
-  /* Soruyu karaoke ile oku; bitince mikrofonu otomatik aç */
-  askAloud(q, answers) {
-    const status = document.getElementById("speech-status");
-    status.textContent = "";
-    status.className = "speech-status";
-    Karaoke.play(this.kara, {
-      rate: App.settings.ttsRate,
-      onend: () => {
-        /* yankı riskine karşı kısa nefes payı, sonra dinle */
-        if (Speech.micUsable()) setTimeout(() => this.listenFor(q, answers), 350);
-        else {
-          status.textContent = "Cevabı yüksek sesle söyle, sonra kontrol et.";
-        }
-      }
-    });
-  },
-
-  listenFor(q, answers) {
-    const status = document.getElementById("speech-status");
-    if (!status) return;
-    status.innerHTML = "🎙️ <b>Cevabını söyle...</b>";
-    status.className = "speech-status listening";
-    Speech.listen({
-      onResult: async (alts) => {
-        const ms = Date.now() - this.recallStart;
-        const res = Speech.matchAnswer(alts, answers);
-        if (res.match) {
-          this.stats.correct++;
-          await App.logAttempt({ qid: q.id, mode: this.freeMode ? "free" : "study", heard: res.heard, expected: res.best.answer, verdict: res.tier, ms });
-          return this.reveal(q, answers, { correct: true, tier: res.tier, heard: res.heard, matched: res.best.answer });
-        }
-        /* eşleşmedi — önce yankı mı diye bak */
-        if (Speech.looksLikeEcho(q.q, res.heard, answers)) {
-          status.innerHTML = "🔁 Sorunun sesi algılandı — okuma bittikten sonra CEVABI söyle";
-          status.className = "speech-status";
-          status.appendChild(UI.h("div", { class: "step-btns" },
-            UI.h("button", { class: "btn btn-outline small-btn", onclick: () => this.listenFor(q, answers) }, "🎤 Tekrar dene")));
-          return;
-        }
-        await App.logAttempt({ qid: q.id, mode: this.freeMode ? "free" : "study", heard: res.heard, expected: answers[0] || null, verdict: "eşleşmedi", ms });
-        status.innerHTML = `🤔 Duyulan: “${UI.esc(res.heard)}” — eşleşmedi.`;
-        status.className = "speech-status";
-        status.appendChild(UI.h("div", { class: "step-btns" },
-          UI.h("button", { class: "btn btn-outline small-btn", onclick: () => this.listenFor(q, answers) }, "🎤 Tekrar dene"),
-          UI.h("button", { class: "btn btn-ghost small-btn", onclick: () => this.reveal(q, answers, { viaShow: true }) }, "Cevabı göster")));
-      },
-      onError: (err) => {
-        status.textContent = Speech.sttErrorMessage(err);
-        status.className = "speech-status";
-        if (err === "no-speech") {
-          status.appendChild(UI.h("div", { class: "step-btns" },
-            UI.h("button", { class: "btn btn-outline small-btn", onclick: () => this.listenFor(q, answers) }, "🎤 Tekrar dene")));
-        }
-      },
-      onEnd: () => {}
-    });
-  },
-
-  /* Cevap ekranı. opts: {correct, tier, heard, matched} | {viaShow} */
-  async reveal(q, answers, opts = {}) {
-    const { h } = UI;
-    const area = document.getElementById("answer-area");
-    if (!area) return;
-    area.innerHTML = "";
+        this.officerRow(hideText ? "Bu soruyu iyi biliyorsun. Yalnız dinle." : "Memur soruyor"),
+        textBox, hideText ? showBtn : null,
+        Voice.available() ? h("button", { class: "btn btn-outline small-btn", "data-key": "r", onclick: speak }, "🔊 Tekrar dinle") : null),
+      area));
     UI.tapGuard(area);
-    Speech.stopListening();
-
-    /* hüküm şeridi */
-    if (opts.correct) {
-      area.appendChild(h("div", { class: "verdict verdict-ok" }, "✅ Doğru!"));
-      if (opts.tier === "yakın") {
-        /* telaffuz parlatma önerisi — kabul edildi ama daha iyi söylenebilir */
-        const target = Speech.speakable(opts.matched);
-        const hard = target.split(" ").sort((a, b) => b.length - a.length)[0] || target;
-        area.appendChild(h("div", { class: "card pron-card" },
-          h("b", {}, "Söyleyişini parlatmak ister misin?"),
-          h("p", { class: "small muted" }, `Duyulan: “${UI.esc(opts.heard)}”. Hedef: `, h("b", { lang: "en" }, target)),
-          h("div", { class: "pron-syll", lang: "en" }, Speech.syllabify(hard)),
-          h("div", { class: "step-btns" },
-            Speech.ttsAvailable ? h("button", { class: "btn btn-outline small-btn", onclick: () => Speech.speak(target, { lang: "en", rate: 0.55 }) }, "🐢 Yavaş dinle") : null,
-            Speech.micUsable() ? h("button", { class: "btn btn-outline small-btn", onclick: () => this.pronRetry(q, answers, target) }, "🎤 Tekrar söyle") : null)));
-      }
-    } else if (!opts.viaShow) {
-      area.appendChild(h("div", { class: "verdict verdict-no" }, "Bilemedin — cevap bu:"));
-    }
-
-    area.appendChild(UI.answerCard(q, { natLang: null })); // test salt İngilizce
-    const mn = MNEMO.of(q.id);
-    if (mn) area.appendChild(h("div", { class: "card mnemo-card", html: mn.svg }));
-
-    if (Speech.ttsAvailable) {
-      area.appendChild(h("button", {
-        class: "btn btn-outline btn-big",
-        onclick: () => Speech.speak(Lang.speakableAnswers(q, App.settings.officials).map(Speech.speakable).join(". "), { lang: "en", rate: App.rateFor("en") })
-      }, "Cevabı Sesli Dinle"));
-    }
-
-    if (opts.correct) {
-      /* Doğru → kullanıcı karar verir: öğrendim / çalışırken tekrar sor */
-      area.appendChild(h("div", { class: "grade-row" },
-        h("button", {
-          class: "btn grade-btn grade-easy btn-big",
-          onclick: async () => {
-            await App.gradeCard(q.id, 3, { enMode: true, learned: true });
-            await App.logAttempt({ qid: q.id, mode: "study", verdict: "öğrendim" });
-            this.stats.learned++;
-            this.stats.done++;
-            this.rIdx++;
-            this.renderNext();
-          }
-        }, h("div", {}, "✔ Bu soruyu öğrendim"), h("div", { class: "grade-sub" }, "çalışmada bir daha çıkmaz")),
-        h("button", {
-          class: "btn grade-btn grade-good btn-big",
-          onclick: async () => {
-            await App.gradeCard(q.id, 1, { enMode: true });
-            this.stats.done++;
-            this.rIdx++;
-            this.renderNext();
-          }
-        }, h("div", {}, "🔁 Çalışırken tekrar sor"), h("div", { class: "grade-sub" }, "yakında yine gelir"))));
-    } else {
-      /* Yanlış / cevabı gördü → doğrulayana kadar sorulur: oturum sonuna ekle */
-      const viaShow = !!opts.viaShow;
-      area.appendChild(h("button", {
-        class: "btn btn-primary btn-big",
-        onclick: async () => {
-          await App.gradeCard(q.id, 0, { enMode: true });
-          if (viaShow) await App.logAttempt({ qid: q.id, mode: "study", verdict: "gösterildi" });
-          this.review.push(q);       // doğru cevaplanana kadar tekrar sorulur
-          this.stats.done++;
-          this.rIdx++;
-          this.renderNext();
-        }
-      }, "Devam — bu soru yine sorulacak"));
-    }
+    if (App.settings.autoTTS && Voice.available()) speak();
   },
 
-  /* Telaffuz tekrar denemesi — hedef metinle eşleşme arar, cesaret verir */
-  pronRetry(q, answers, target) {
-    const status = document.getElementById("speech-status");
-    if (status) { status.innerHTML = "🎙️ <b>Şimdi sen söyle:</b> " + UI.esc(target); status.className = "speech-status listening"; }
-    Speech.listen({
-      onResult: async (alts) => {
-        const res = Speech.matchAnswer(alts, [target]);
-        await App.logAttempt({ qid: q.id, mode: "pron", heard: alts[0], expected: target, verdict: res.match ? res.tier : "eşleşmedi" });
-        if (!status) return;
-        if (res.match && res.tier === "tam") {
-          status.innerHTML = "🌟 Harika söyledin!";
-          status.className = "speech-status ok";
-        } else if (res.match) {
-          status.innerHTML = "👍 Daha iyi! Bir kez daha ister misin?";
-          status.className = "speech-status ok";
-          status.appendChild(UI.h("div", { class: "step-btns" },
-            UI.h("button", { class: "btn btn-outline small-btn", onclick: () => this.pronRetry(q, answers, target) }, "🎤 Tekrar")));
-        } else {
-          status.innerHTML = `Duyulan: “${UI.esc(alts[0])}” — 🐢 yavaş dinleyip bir daha dene.`;
-          status.className = "speech-status";
-          status.appendChild(UI.h("div", { class: "step-btns" },
-            UI.h("button", { class: "btn btn-outline small-btn", onclick: () => Speech.speak(target, { lang: "en", rate: 0.55 }) }, "🐢 Yavaş dinle"),
-            UI.h("button", { class: "btn btn-outline small-btn", onclick: () => this.pronRetry(q, answers, target) }, "🎤 Tekrar söyle")));
-        }
-      },
-      onError: (err) => { if (status) status.textContent = Speech.sttErrorMessage(err); },
-      onEnd: () => {}
-    });
+  async result(item, area, r) {
+    const { h } = UI;
+    const { q } = item;
+    this.stopAll();
+    /* günün ilk sonucu tekrar gününü belirler; aynı gün doğrular ileri atlatmaz (srs.js) */
+    await App.gradeCard(q.id, r.ok, { spoken: r.spoken });
+    if (!this.alive) return;
+    if (r.ok) { this.stats.right++; item.left--; } else item.left = Math.max(item.left, 1);
+    if (r.gaveUp) await App.logAttempt({ qid: q.id, mode: "study", verdict: "gösterildi" });
+    if (item.left > 0 && item.tries < this.MAX_TRIES) this.queue.splice(Math.min(this.queue.length, 3 + Math.floor(Math.random() * 2)), 0, item);
+
+    area.innerHTML = "";
+    const go = h("button", { class: "btn btn-primary btn-big", "data-key": "enter", onclick: () => this.renderNext() }, "Devam →");
+    const nat = App.settings.nativeCivics ? "tr" : null;
+    if (r.ok) {
+      const more = item.left > 0 && !this.free ? h("p", { class: "small muted center" }, `Bugün ${item.left} kez daha soracağım.`) : null;
+      area.append(...[h("div", { class: "verdict verdict-ok" }, "✅ Doğru"), r.tier === "yakın" ? this.pronCard(q, r.matched, r.heard) : null,
+        r.self ? null : UI.answerCard(q, { natLang: nat }), more, go].filter(Boolean));
+      UI.tapGuard(area, 250);
+      return;
+    }
+    const fix = h("div", {});
+    const why = (key, label, fn) => h("button", { class: "btn btn-outline", onclick: async (e) => {
+      e.target.parentNode.querySelectorAll(".btn").forEach(b => b.classList.toggle("chosen", b === e.target));
+      await App.logAttempt({ qid: q.id, mode: "study", verdict: "sebep", why: key });
+      this.stopAll(); fix.innerHTML = ""; fn().filter(Boolean).forEach(x => fix.appendChild(x));
+    } }, label);
+    area.append(
+      h("div", { class: "verdict verdict-no" }, "Cevap bu:"),
+      UI.answerCard(q, { natLang: nat }),
+      Voice.available() ? h("button", { class: "btn btn-outline btn-big", "data-key": "r", onclick: () => App.settings.nativeCivics ? this.speakNative(q) : Voice.answer(q) }, "🔊 Cevabı dinle") : "",
+      h("div", { class: "card" }, h("h3", {}, "Ne oldu?"),
+        h("div", { class: "why-grid" },
+          why("soru", "Soruyu anlamadım", () => this.fixQuestion(q)),
+          why("hatırlama", "Aklıma gelmedi", () => [this.linkCard(q)]),
+          why("karışma", "Karıştırdım", () => this.fixConfusion(q, r.confusedWith)),
+          why("söyleyiş", "Söyleyemedim", () => [this.pronCard(q, Lang.speakableAnswers(q, App.settings.officials)[0], null)])), fix),
+      h("p", { class: "small muted center" }, this.free ? "" : "Bu soruyu birazdan ve yarın yine soracağım."), go);
+    UI.tapGuard(area);
+  },
+
+  fixQuestion(q) {
+    const { h } = UI;
+    const nat = Lang.native(q, "tr"), k = Karaoke.line(q.q, { cue: CUES[q.id], cat: q.cat });
+    return [h("div", { class: "fix-card" },
+      h("div", { class: "qtext", lang: "en" }, k.el),
+      nat ? h("div", { class: "qtext-native", lang: "tr", html: Lang.qHTMLNative(q, "tr") }) : null,
+      h("p", { class: "small muted" }, "Renkli kelimeler soruyu tanıtır."),
+      h("button", { class: "btn btn-outline", onclick: () => Karaoke.play(k, { rate: Math.min(0.65, App.settings.ttsRate), clip: Media.clip(q.id, "q") }) }, "🐢 Yavaş dinle"))];
+  },
+  fixConfusion(q, otherId) {
+    const { h } = UI;
+    const other = otherId ? QUESTIONS.find(x => x.id === otherId) : null;
+    const row = (x, mark) => h("div", { class: "pair " + (mark ? "pair-on" : "") },
+      h("div", { lang: "en", html: Lang.qHTMLEn(x) }), h("b", { lang: "en" }, Lang.speakableAnswers(x, App.settings.officials).slice(0, 2).join(" / ")));
+    if (other) return [h("div", { class: "fix-card" }, h("p", { class: "small muted" }, "Söylediğin, ikinci sorunun cevabı. Renkli kelimelere bak:"), row(q, true), row(other, false))];
+    const note = FREQ.noteOf(q.id);
+    return [h("div", { class: "fix-card" }, row(q, true), h("p", { class: "small" }, note ? "💡 " + note : q.hook))];
+  },
+  pronCard(q, target, heard) {
+    const { h } = UI;
+    const text = Speech.speakable(target);
+    const hard = text.replace(/[^A-Za-z' ]/g, " ").split(/\s+/).sort((a, b) => b.length - a.length)[0] || text;
+    const status = h("div", { class: "speech-status" });
+    const tryIt = () => {
+      status.textContent = "🎙️ Şimdi söyle…";
+      Speech.listen({
+        onResult: alts => { const r = Speech.matchLoose(alts, [text]); status.textContent = r.match && r.tier === "tam" ? "Çok iyi." : r.match ? "İyi. Bir kez daha dene." : `Duyulan: “${alts[0]}”. Yavaş dinleyip tekrar söyle.`; },
+        onError: err => { status.textContent = Speech.sttErrorMessage(err); }
+      });
+    };
+    return h("div", { class: "card pron-card" },
+      h("b", {}, "Söyleyiş"), heard ? h("span", { class: "small muted" }, ` Duyulan: “${heard}”`) : null,
+      h("div", { class: "pron-word", lang: "en" }, text),
+      h("div", { class: "pron-syll", lang: "en" }, Speech.syllabify(hard)),
+      h("div", { class: "step-btns" },
+        Voice.available() ? h("button", { class: "btn btn-outline small-btn", onclick: () => Voice.say(text, { rate: 0.55, clip: Lang.speakableAnswers(q, App.settings.officials).length === 1 ? Media.answerClip(q) : null }) }, "🐢 Yavaş dinle") : null,
+        Speech.micUsable() ? h("button", { class: "btn btn-outline small-btn", onclick: tryIt }, "🎤 Dene") : null),
+      status);
   },
 
   /* ================= ÖZET ================= */
-  renderSummary() {
+  async renderSummary() {
     const { h } = UI;
-    const root = this.root;
-    root.innerHTML = "";
-    this.cleanup();
-    const s = this.stats || { done: 0, correct: 0, learned: 0 };
-    const doneBlock = this.targetBlock ? Blocks.byId(this.targetBlock) : null;
+    this.root.innerHTML = "";
+    const s = this.stats, st = await App.planStats();
+    const block = this.targetBlock ? Blocks.byId(this.targetBlock) : null;
     this.targetBlock = null;
-    root.appendChild(h("div", { class: "page center-page" },
+    this.root.appendChild(h("div", { class: "page center-page" },
       h("div", { class: "big-emoji" }, "🏁"),
-      h("h2", {}, "Oturum tamamlandı!"),
-      h("p", { class: "muted" },
-        `${s.done} kart çalıştın` +
-        (s.correct ? ` · ${s.correct} sesli doğru` : "") +
-        (s.learned ? ` · ${s.learned} soruyu "öğrendim" olarak işaretledin` : "") + "."),
-      doneBlock ? h("button", { class: "btn btn-primary btn-big", onclick: () => { App.selectedBlock = doneBlock.id; UI.navigate("/block"); } }, "Konu sınavına hazır mısın? →") : null,
-      h("button", { class: "btn btn-outline btn-big", onclick: () => this.render(root) }, "Devam et"),
-      h("button", { class: "btn btn-ghost", onclick: () => UI.navigate("/home") }, "← Ana sayfa")
-    ));
+      h("h2", {}, "Bu çalışma bitti"),
+      h("p", { class: "muted" }, `${s.taught ? `${s.taught} yeni soru öğrendin. ` : ""}${s.asked} kez sordum, ${s.right} kez doğru söyledin.`),
+      s.taught ? h("p", { class: "muted" }, "Bu soruları yarın yine soracağım. Sabah birkaç dakika yeter.") : null,
+      st.due ? h("button", { class: "btn btn-primary btn-big", "data-key": "enter", onclick: () => this.again("review") }, `Günü gelen ${st.due} soru daha var`) : null,
+      block ? h("button", { class: "btn btn-outline btn-big", onclick: () => { App.selectedBlock = block.id; UI.navigate("/block"); } }, `${block.name} konusuna dön`) : null,
+      h("button", { class: st.due ? "btn btn-ghost" : "btn btn-primary btn-big", onclick: () => UI.navigate("/home") }, "Ana sayfa")));
   }
 };

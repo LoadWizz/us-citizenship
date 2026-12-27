@@ -15,6 +15,9 @@
  *    İKİ GÜNDE İngilizce modda doğru cevaplanınca "ustalaşmış" sayılır.
  *
  * Durum makinesi: locked → learning → test_passed → sealed
+ *
+ * Aralık 2026: konu sırası ÖNERİDİR, kilit değildir (TOPIC_LOCK = false).
+ * "Biliyorsun" ölçüsü artık 3 ayrı gün (srs.js).
  * ========================================================================= */
 "use strict";
 
@@ -57,6 +60,9 @@ const BLOCKS = [
     ids: [119, 120, 122, 123, 124, 126, 127, 128, 74, 117, 118] }
 ];
 
+/* true olursa konular eskisi gibi sırayla açılır */
+const TOPIC_LOCK = false;
+
 /* Ücretsiz planda açık gruplar (ilk üçü: 30 soru, 20'lik mini denemeye yeter) */
 const FREE_BLOCKS = BLOCKS.filter(b => b.free);
 
@@ -92,7 +98,10 @@ const Blocks = (() => {
   async function getAllStates() {
     const rows = await DB.getAllBlocks();
     const map = new Map(rows.map(r => [r.blockId, r]));
-    for (const b of BLOCKS) if (!map.has(b.id)) map.set(b.id, defaultState(b.id));
+    for (const b of BLOCKS) {
+      if (!map.has(b.id)) map.set(b.id, defaultState(b.id));
+      if (!TOPIC_LOCK && map.get(b.id).status === "locked") map.set(b.id, { ...map.get(b.id), status: "learning" });
+    }
     return map;
   }
 

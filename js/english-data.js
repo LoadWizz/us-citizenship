@@ -24,13 +24,32 @@ const WRITING_VOCAB = [
   { group: "Bayramlar (Holidays)", words: ["Presidents' Day", "Memorial Day", "Flag Day", "Independence Day", "Labor Day", "Columbus Day", "Thanksgiving"] },
   { group: "Fiiller (Verbs)", words: ["can", "come", "elect", "have / has", "is / was / be", "lives / lived", "meets", "pay", "vote", "want"] },
   { group: "Diğer — İşlev (Function)", words: ["and", "during", "for", "here", "in", "of", "on", "the", "to", "we"] },
-  { group: "Diğer — İçerik (Content)", words: ["blue", "dollar bill", "fifty / 50", "first", "free", "largest", "most", "north", "one", "one hundred / 100", "people", "red", "second", "south", "taxes", "white"] }
+  { group: "Diğer — İçerik (Content)", words: ["blue", "dollar bill", "fifty / 50", "first", "largest", "most", "north", "one", "one hundred / 100", "people", "red", "second", "south", "taxes", "white"] }
 ];
 
-/* Dikte + sesli okuma pratiği cümleleri.
- * Resmi kelime listelerinden türetilmiş, sınav formatına uygun cümleler.
- * Gerçek sınavda: memur 1 cümle okur → sen yazarsın (3 hakkın var, 1 doğru yeter).
- * Okuma testi: 1 cümleyi sesli okursun (3 hakkın var, 1 doğru yeter). */
+/* Cümleler resmî kelime listelerinden yazılmış ÖRNEKLERDİR; USCIS gerçek
+ * sınav cümlelerini yayımlamaz. Her birinde 3 hak var, 1 doğru yeter.
+ * Okuma cümleleri sorudur, yazma cümleleri düz cümledir. */
+const READING_SENTENCES = [
+  { en: "Who was the first President?",                   tr: "İlk başkan kimdi?" },
+  { en: "Who was the Father of Our Country?",             tr: "Ülkemizin Babası kimdi?" },
+  { en: "What is the capital of the United States?",      tr: "ABD'nin başkenti neresidir?" },
+  { en: "Where is the White House?",                      tr: "Beyaz Saray nerede?" },
+  { en: "Who lives in the White House?",                  tr: "Beyaz Saray'da kim yaşar?" },
+  { en: "How many states are in the United States?",      tr: "ABD'de kaç eyalet var?" },
+  { en: "What are the colors of the American flag?",      tr: "Amerikan bayrağının renkleri nelerdir?" },
+  { en: "When is Independence Day?",                      tr: "Bağımsızlık Günü ne zaman?" },
+  { en: "When is Presidents' Day?",                       tr: "Başkanlar Günü ne zaman?" },
+  { en: "Who can vote?",                                  tr: "Kim oy verebilir?" },
+  { en: "Who elects Congress?",                           tr: "Kongreyi kim seçer?" },
+  { en: "Where does Congress meet?",                      tr: "Kongre nerede toplanır?" },
+  { en: "What is the largest state?",                     tr: "En büyük eyalet hangisi?" },
+  { en: "What President is on the dollar bill?",          tr: "Bir doların üzerinde hangi başkan var?" },
+  { en: "Why do people come to America?",                 tr: "İnsanlar neden Amerika'ya gelir?" },
+  { en: "What is one right in the Bill of Rights?",       tr: "Haklar Bildirgesi'ndeki bir hak nedir?" }
+];
+
+/* Yazma (dikte) cümleleri */
 const ENGLISH_SENTENCES = [
   { en: "Citizens can vote.",                                    tr: "Vatandaşlar oy verebilir." },
   { en: "Citizens have the right to vote.",                      tr: "Vatandaşların oy verme hakkı vardır." },
@@ -43,9 +62,9 @@ const ENGLISH_SENTENCES = [
   { en: "Washington was the first President.",                   tr: "Washington ilk başkandı." },
   { en: "Adams was the second President.",                       tr: "Adams ikinci başkandı." },
   { en: "Lincoln was the President during the Civil War.",       tr: "Lincoln, İç Savaş sırasındaki başkandı." },
-  { en: "The American flag is red, white, and blue.",            tr: "Amerikan bayrağı kırmızı, beyaz ve mavidir." },
-  { en: "The flag has fifty stars.",                             tr: "Bayrakta elli yıldız vardır." },
-  { en: "Senators are elected by the people.",                   tr: "Senatörler halk tarafından seçilir." },
+  { en: "The flag is red, white, and blue.",                     tr: "Bayrak kırmızı, beyaz ve mavidir." },
+  { en: "The United States has fifty states.",                   tr: "ABD'nin elli eyaleti vardır." },
+  { en: "We have one hundred Senators.",                         tr: "Yüz senatörümüz var." },
   { en: "The people elect Congress.",                            tr: "Kongreyi halk seçer." },
   { en: "People pay taxes.",                                     tr: "İnsanlar vergi öder." },
   { en: "People want to be free.",                               tr: "İnsanlar özgür olmak ister." },

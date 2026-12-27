@@ -2,9 +2,9 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>US Citizenship</title>
-  <meta name="description" content="2025 USCIS Vatandaşlık Sınavı hazırlık uygulaması — 128 soru, aralıklı tekrar, sözlü simülasyon">
+  <meta name="description" content="ABD vatandaşlık sınavına Türkçe anlayarak, İngilizce söyleyerek hazırlan. 2025 sınavı, 128 soru.">
   <meta name="theme-color" content="#2563eb">
 
   <link rel="manifest" href="manifest.webmanifest">
@@ -31,14 +31,20 @@
   <div id="sheet-backdrop"></div>
   <div id="sheet" role="menu">
     <div class="sheet-handle"></div>
-    <button class="sheet-item" data-route="/english"><span class="nicon">🇬🇧</span>İngilizce Testi</button>
-    <button class="sheet-item" data-route="/interview"><span class="nicon">🗣️</span>Mülakat Hazırlığı</button>
+    <button class="sheet-item" data-route="/listen"><span class="nicon">🎧</span>Dinle</button>
+    <button class="sheet-item" data-route="/voice"><span class="nicon">🗣️</span>Sesle çalış</button>
+    <button class="sheet-item" data-route="/english"><span class="nicon">✍️</span>İngilizce okuma ve yazma</button>
+    <button class="sheet-item" data-route="/interview"><span class="nicon">🏛️</span>Görüşme hazırlığı</button>
+    <button class="sheet-item" data-route="/form"><span class="nicon">📄</span>Form soruları</button>
     <button class="sheet-item" data-route="/billing"><span class="nicon">💳</span>Faturalama</button>
     <button class="sheet-item" data-route="/settings"><span class="nicon">⚙️</span>Ayarlar</button>
   </div>
 
   <!-- Veri -->
+  <script src="js/dates.js"></script>
+  <script src="js/states-data.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/accept.js"></script>
   <script src="js/cues.js"></script>
   <script src="js/best.js"></script>
   <script src="js/freq.js"></script>
@@ -47,10 +53,14 @@
   <script src="js/lang-es.js"></script>
   <script src="js/english-data.js"></script>
   <script src="js/interview-data.js"></script>
+  <script src="js/n400-data.js"></script>
+  <script src="media/manifest.js"></script>
   <!-- Çekirdek -->
   <script src="js/db.js"></script>
   <script src="js/srs.js"></script>
+  <script src="js/plan.js"></script>
   <script src="js/speech.js"></script>
+  <script src="js/media.js"></script>
   <script src="js/lang.js"></script>
   <script src="js/blocks.js"></script>
   <script src="js/advisor.js"></script>
@@ -61,14 +71,18 @@
   <script src="js/selfcheck.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/karaoke.js"></script>
+  <script src="js/answer.js"></script>
+  <script src="js/listen-engine.js"></script>
   <!-- Görünümler -->
-  <script src="js/views/welcome.js"></script>
+  <script src="js/views/wizard.js"></script>
   <script src="js/views/home.js"></script>
   <script src="js/views/study.js"></script>
   <script src="js/views/block.js"></script>
   <script src="js/views/exam.js"></script>
   <script src="js/views/english.js"></script>
   <script src="js/views/interview.js"></script>
+  <script src="js/views/form.js"></script>
+  <script src="js/views/listen.js"></script>
   <script src="js/views/progress.js"></script>
   <script src="js/views/settings.js"></script>
   <script src="js/views/paywall.js"></script>

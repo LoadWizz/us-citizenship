@@ -34,7 +34,7 @@ const ProgressView = {
     /* ---------- en zayıf 10 ---------- */
     const weakest = QUESTIONS
       .map(q => ({ q, c: cards.get(q.id) }))
-      .filter(x => x.c && x.c.seen > 0)
+      .filter(x => x.c && x.c.wrong > 0)
       .sort((a, b) => SRS.weaknessScore(b.c) - SRS.weaknessScore(a.c))
       .slice(0, 10);
 
@@ -42,18 +42,18 @@ const ProgressView = {
       h("h1", {}, "📊 İlerleme"),
 
       h("div", { class: "card" },
-        h("h3", {}, "128 sorunun ustalık haritası"),
+        h("h3", {}, "Soru haritası"),
         h("div", { class: "heat-legend small muted" },
           h("span", { class: "heat-key heat-0" }), " yeni ",
-          h("span", { class: "heat-key heat-1" }), " öğreniliyor ",
-          h("span", { class: "heat-key heat-2" }), " taze ",
-          h("span", { class: "heat-key heat-3" }), " gelişiyor ",
-          h("span", { class: "heat-key heat-4" }), " oturmuş"),
+          h("span", { class: "heat-key heat-1" }), " zorlanıyorsun ",
+          h("span", { class: "heat-key heat-2" }), " öğreniyorsun ",
+          h("span", { class: "heat-key heat-3" }), " iyi gidiyor ",
+          h("span", { class: "heat-key heat-4" }), " biliyorsun"),
         h("div", { class: "heatmap" }, heatCells),
-        h("p", { class: "small muted" }, "Altın çerçeve = ★ 65 yaş üstü ve 20 yıllık green card sahipleri için resmî kısa liste (daha sık çıkar demek değil). Hücreye dokun → detay.")),
+        h("p", { class: "small muted" }, "“Biliyorsun”: 3 ayrı gün sesle doğru söyledin. Turuncu çerçeve: 65/20 kısa listesi; daha sık çıkar demek değildir. Ayrıntı için soruya dokun.")),
 
       h("div", { class: "card center" },
-        h("h3", {}, "Kategori radarı"),
+        h("h3", {}, "Konulara göre"),
         h("div", { class: "radar-wrap", html: radar })),
 
       h("div", { class: "card" },
@@ -67,9 +67,9 @@ const ProgressView = {
             h("span", { class: e.passed ? "ok" : "fail" }, `${e.score}/${e.total} ${e.passed ? "✅" : "❌"}`)))),
 
       h("div", { class: "card" },
-        h("h3", {}, "En zayıf 10 soru"),
+        h("h3", {}, "En çok zorlandıkların"),
         weakest.length === 0
-          ? h("p", { class: "muted" }, "Henüz yeterli veri yok — çalışmaya başla!")
+          ? h("p", { class: "muted" }, "Çalıştıkça burada çıkar.")
           : weakest.map(x => h("div", { class: "wrong-item", onclick: () => this.showDetail(x.q, x.c) },
               h("b", {}, `#${x.q.id} `), x.q.q,
               h("div", { class: "small muted" }, `${x.c.wrong} yanlış / ${x.c.seen} görülme`))))
@@ -83,16 +83,16 @@ const ProgressView = {
     const barW = Math.min(28, (W - pad * 2) / last.length - 4);
     const bars = last.map((e, i) => {
       const x = pad + i * ((W - pad * 2) / last.length);
-      const hgt = (e.score / 20) * (H - 20);
+      const hgt = (e.score / e.total) * (H - 20);
       const color = e.passed ? "var(--ok)" : "var(--fail)";
       return `<rect x="${x}" y="${H - hgt - 14}" width="${barW}" height="${hgt}" rx="3" fill="${color}"/>
               <text x="${x + barW / 2}" y="${H - 2}" text-anchor="middle" class="chart-num">${e.score}</text>`;
     }).join("");
-    const passLine = H - 14 - (12 / 20) * (H - 20);
+    const passLine = H - 14 - 0.6 * (H - 20);
     return h("div", { class: "exam-chart", html:
       `<svg viewBox="0 0 ${W} ${H}" width="100%">
         <line x1="0" y1="${passLine}" x2="${W}" y2="${passLine}" stroke="var(--accent)" stroke-dasharray="4 3" stroke-width="1"/>
-        <text x="${W - 2}" y="${passLine - 3}" text-anchor="end" class="chart-num">12 (geçme çizgisi)</text>
+        <text x="${W - 2}" y="${passLine - 3}" text-anchor="end" class="chart-num">geçme çizgisi</text>
         ${bars}
       </svg>` });
   },
@@ -138,10 +138,10 @@ const ProgressView = {
         h("p", { lang: "en" }, h("b", {}, q.q)),
         h("ul", { class: "alist", lang: "en" }, answers.map(a => h("li", {}, a))),
         h("div", { class: "trbox" },
-          h("div", { class: "tr-explain" }, "🇹🇷 " + q.tr),
+          App.isBilingual() ? h("div", { class: "tr-explain" }, "🇹🇷 " + q.tr) : null,
           h("div", { class: "tr-hook" }, "🧠 " + q.hook)),
         c && c.seen > 0
-          ? h("p", { class: "small muted" }, `Görülme: ${c.seen} · Doğru: ${c.correct} · Yanlış: ${c.wrong} · Aralık: ${Math.round(c.interval)} gün`)
+          ? h("p", { class: "small muted" }, `Görülme: ${c.seen} · Doğru: ${c.correct} · Yanlış: ${c.wrong} · Sesle doğru gün: ${(c.enCorrectDays || []).length} · Sıradaki tekrar: ${c.due ? Day.text(Day.key(c.due)) : "yok"}`)
           : h("p", { class: "small muted" }, "Henüz çalışılmadı."),
         h("button", { class: "btn btn-primary", onclick: () => modal.remove() }, "Kapat")));
     document.body.appendChild(modal);

@@ -1,7 +1,7 @@
 /* =========================================================================
- * views/block.js — Blok detayı (BlockView) + blok sınav koşucusu (BlockTestView)
+ * views/block.js — Konu ekranı (BlockView) + konu sınavı (BlockTestView)
  *
- * İki kapılı mühür akışı:
+ * İki aşamalı konu akışı:
  *   Bilingual kullanıcı: Blok Sınavı (TR+EN, %85) → İngilizce Mührü (salt EN, %85)
  *   EN-only kullanıcı  : Blok Sınavı zaten İngilizce → geçince iki kapı birden kapanır.
  * Sınav soruları HER SEFERİNDE karışık sırada (sıra ezberini önler).
@@ -17,7 +17,7 @@ const BlockView = {
     const cards = await App.cards();
     const m = Blocks.masteryOf(block, cards);
     const bilingual = App.isBilingual();
-    const need = Blocks.passNeed(block.ids.length);
+    const need = Blocks.passNeed(Blocks.questions(block).filter(q => App.hasAnswer(q)).length);
 
     /* soru noktaları: gri=görülmedi, sarı=çalışılıyor, yeşil=ustalaşıldı */
     const dots = block.ids.map(id => {
@@ -31,10 +31,10 @@ const BlockView = {
       { done: m.seen === m.total, label: "Soruları çalış", sub: `${m.seen}/${m.total} görüldü` },
       { done: st.status === "test_passed" || st.status === "sealed",
         label: bilingual ? "Konu sınavı (Türkçe destekli)" : "Konu sınavı",
-        sub: st.bestTest ? `en iyi: ${st.bestTest.score}/${st.bestTest.total} · geçmek için ${need}` : `geçmek için ${need}/${block.ids.length} doğru` },
+        sub: st.bestTest ? `en iyi sonuç: ${st.bestTest.score}/${st.bestTest.total} · geçmek için ${need}` : `geçmek için ${need} doğru` },
       { done: st.status === "sealed",
         label: "İngilizce sınav",
-        sub: st.bestSeal ? `en iyi: ${st.bestSeal.score}/${st.bestSeal.total}` : `geçmek için ${need}/${block.ids.length} doğru` }
+        sub: st.bestSeal ? `en iyi sonuç: ${st.bestSeal.score}/${st.bestSeal.total}` : `geçmek için ${need} doğru` }
     ];
     const visibleSteps = bilingual ? steps : [steps[0], { ...steps[2], label: "Konu sınavı", sub: steps[1].sub }];
 
@@ -75,7 +75,7 @@ const BlockView = {
 
       h("div", { class: "card" },
         h("h3", {}, "Sorular"),
-        h("p", { class: "small muted" }, "🟢 biliyorsun · 🟡 çalışıyorsun · ⚪ yeni"),
+        h("p", { class: "small muted" }, "Yeşil: biliyorsun (3 ayrı gün sesle doğru). Sarı: çalışıyorsun. Gri: yeni."),
         h("div", { class: "qdot-grid" }, dots))
     ));
   }
@@ -83,6 +83,7 @@ const BlockView = {
 
 const BlockTestView = {
   s: null,
+  leave() { this.s = null; Recorder.cancel(); },
 
   async render(root) {
     const { h } = UI;
@@ -97,13 +98,13 @@ const BlockTestView = {
       const cards = await App.cards();
       pool = QUESTIONS
         .map(q => ({ q, w: SRS.weaknessScore(cards.get(q.id)), seen: (cards.get(q.id) || {}).seen || 0 }))
-        .filter(x => x.seen > 0)
+        .filter(x => x.seen > 0 && App.inList(x.q) && App.hasAnswer(x.q))
         .sort((a, b) => b.w - a.w)
         .slice(0, 10)
         .map(x => x.q);
       if (pool.length < 3) { UI.toast("Bunun için önce biraz çalış — yeterli veri yok"); UI.navigate("/home"); return; }
     } else if (mode === "mixed") {
-      const ids = await Blocks.sealedQuestionIds();
+      const ids = (await Blocks.sealedQuestionIds()).filter(id => App.pool().some(q => q.id === id));
       if (!ids.length) { UI.navigate("/home"); return; }
       const cards = await App.cards();
       /* zayıflık ağırlıklı 10 soru */
@@ -118,7 +119,7 @@ const BlockTestView = {
         weighted.splice(idx, 1);
       }
     } else {
-      pool = Blocks.questions(block);
+      pool = Blocks.questions(block).filter(q => App.hasAnswer(q));
       /* her seferinde karışık sıra */
       pool = [...pool];
       for (let i = pool.length - 1; i > 0; i--) {
@@ -145,8 +146,6 @@ const BlockTestView = {
     if (s.idx >= s.pool.length) return this.renderResult();
 
     const q = s.pool[s.idx];
-    const answers = effectiveAnswers(q, App.settings.officials);
-    s.speechMatch = null;
     const natHTML = s.enOnly ? null : Lang.qHTMLNative(q, "tr");
 
     const title = s.mode === "mixed" ? "🔀 Karma Tekrar"
@@ -154,11 +153,11 @@ const BlockTestView = {
       : s.mode === "seal" ? `🇺🇸 ${s.block.name}: İngilizce sınav`
       : `📝 ${s.block.name}: Konu sınavı`;
 
-    const status = h("div", { class: "speech-status", id: "speech-status" });
-    const answerArea = h("div", { id: "answer-area" },
-      h("div", { class: "exam-btns" },
-        Speech.micUsable() ? h("button", { class: "btn btn-primary btn-big", id: "mic-btn", onclick: () => this.listen(q, answers) }, "🎤 Sesli Cevapla") : null,
-        h("button", { class: Speech.micUsable() ? "btn btn-outline btn-big" : "btn btn-primary btn-big", onclick: () => this.reveal(q, answers) }, "Cevabı Göster")));
+    const answerArea = h("div", { id: "answer-area" });
+    const box = AnswerBox.mount(q, { mode: s.mode || "topic",
+      onDone: r => this.mark(q, r.ok, r),
+      onGiveUp: () => this.reveal(q, answerArea) });
+    answerArea.appendChild(box.el);
 
     root.appendChild(h("div", { class: "page" },
       h("div", { class: "study-top" },
@@ -174,8 +173,7 @@ const BlockTestView = {
         natHTML ? h("div", { class: "qtext qtext-native", lang: "tr", html: natHTML }) : null,
         h("div", { class: `qtext ${natHTML ? "qtext-en-second" : ""}`, lang: "en", html: Lang.qHTMLEn(q) }),
         h("div", { class: "step-btns" },
-          Speech.ttsAvailable ? h("button", { class: "btn btn-outline", onclick: () => this.speakQ(q) }, "Soruyu Sesli Dinle") : null),
-        status),
+          Speech.ttsAvailable ? h("button", { class: "btn btn-outline", "data-key": "r", onclick: () => { Speech.stopListening(); this.speakQ(q); } }, "🔊 Soruyu dinle") : null)),
       answerArea
     ));
     UI.tapGuard(answerArea);
@@ -193,64 +191,27 @@ const BlockTestView = {
     Speech.speakSequence(parts);
   },
 
-  listen(q, answers) {
-    const status = document.getElementById("speech-status");
-    const mic = document.getElementById("mic-btn");
-    status.textContent = "🎙️ Dinliyorum...";
-    mic.classList.add("listening");
-    Speech.listen({
-      onResult: async (alts) => {
-        /* önce eşleşmeyi dene; yankı kontrolü YALNIZ başarısızlıkta
-         * (cevap soru kelimesi içeriyorsa — "Supreme Court" — yankı sanılmasın) */
-        const res = Speech.matchAnswer(alts, answers);
-        if (res.match) {
-          this.s.speechMatch = { heard: res.heard, tier: res.tier };
-          await App.logAttempt({ qid: q.id, mode: this.s.mode || "block", heard: res.heard, expected: res.best.answer, verdict: res.tier });
-          status.innerHTML = `✅ Eşleşti: “${UI.esc(res.heard)}”`;
-          status.className = "speech-status ok";
-          this.reveal(q, answers);
-          return;
-        }
-        if (Speech.looksLikeEcho(q.q, res.heard, answers)) {
-          status.innerHTML = "🔁 Sorunun sesi algılandı — soru bitince cevabı söyle";
-          return;
-        }
-        await App.logAttempt({ qid: q.id, mode: this.s.mode || "block", heard: res.heard, expected: answers[0] || null, verdict: "eşleşmedi" });
-        status.innerHTML = `Duyulan: “${UI.esc(res.heard)}” — eşleşmedi. Tekrar dene veya cevabı göster`;
-      },
-      onError: (err) => {
-        status.textContent = Speech.sttErrorMessage(err);
-        mic.classList.remove("listening");
-        if (!Speech.micUsable()) mic.style.display = "none";
-      },
-      onEnd: () => { const m = document.getElementById("mic-btn"); if (m) m.classList.remove("listening"); }
-    });
+  async mark(q, correct, r = {}) {
+    const s = this.s;
+    if (!s) return;
+    correct ? s.correct++ : s.wrong++;
+    s.items.push({ id: q.id, correct, bySpeech: !!r.heard });
+    s.idx++;
+    /* "biliyorsun" sayımı yalnız İngilizce sunumda ve sesle */
+    await App.gradeCard(q.id, correct, { spoken: !!r.spoken && s.enOnly, exam: true });
+    if (this.s !== s) return;
+    if (r.heard || r.self) UI.toast(correct ? "✅ Doğru" : "✗ Yanlış", 900);
+    this.renderQuestion();
   },
 
-  reveal(q, answers) {
+  reveal(q, area) {
     const { h } = UI;
-    const s = this.s;
-    const area = document.getElementById("answer-area");
     area.innerHTML = "";
     UI.tapGuard(area);
-
-    area.appendChild(UI.answerCard(q, { natLang: s.enOnly ? null : App.nativeLang() }));
-    if (s.speechMatch) {
-      area.appendChild(h("div", { class: "speech-status ok" }, "🎤 Sesli cevabın kabul edildi"));
-    }
-
-    const mark = async (correct) => {
-      correct ? s.correct++ : s.wrong++;
-      s.items.push({ id: q.id, correct, bySpeech: !!s.speechMatch });
-      /* SRS'e geri besleme + EN ustalık günlüğü (mühür/EN-only bağlamda) */
-      await App.gradeCard(q.id, correct ? 2 : 0, { enMode: s.enOnly });
-      s.idx++;
-      this.renderQuestion();
-    };
-
-    area.appendChild(h("div", { class: "exam-btns" },
-      h("button", { class: "btn grade-btn grade-good btn-big", onclick: () => mark(true) }, "✓ Doğru bildim"),
-      h("button", { class: "btn grade-btn grade-again btn-big", onclick: () => mark(false) }, "✗ Bilemedim")));
+    area.append(UI.answerCard(q, { natLang: this.s.enOnly ? null : App.nativeLang() }),
+      h("div", { class: "exam-btns" },
+        h("button", { class: "btn btn-primary btn-big", "data-key": "enter", onclick: () => this.mark(q, false) }, "Bilemedim, devam"),
+        h("button", { class: "btn btn-ghost", onclick: () => this.mark(q, true) }, "Doğru söylemiştim, mikrofon anlamadı")));
   },
 
   async renderResult() {
@@ -296,13 +257,13 @@ const BlockTestView = {
         h("div", { class: "big-emoji" }, s.mode === "mixed" ? "🔀" : s.mode === "drill" ? "🎯" : (sealedNow ? "🏅" : ok ? "🎉" : "💪")),
         h("h1", {}, s.mode === "mixed" ? "Karma tekrar bitti"
           : s.mode === "drill" ? "Tekrar bitti"
-          : sealedNow ? "TAMAMLANDI!"
-          : ok ? (s.mode === "seal" ? "TAMAMLANDI!" : "GEÇTİN!") : "OLMADI"),
+          : sealedNow ? "Konu tamamlandı"
+          : ok ? (s.mode === "seal" ? "Konu tamamlandı" : "Geçtin") : "Bu sefer olmadı"),
         h("p", { class: "result-score" }, `${s.correct}/${total} doğru`,
           !this.isPractice ? ` · geçmek için ${need}` : ""),
         !this.isPractice && !ok ? h("p", { class: "small" },
-          `${need - s.correct} doğru daha gerekiyordu. Yanlışlarını tekrar soracağız. Biraz çalış, yeniden dene.`) : null,
-        unlockedNext && nextBlock ? h("p", { class: "unlock-note" }, `🔓 Yeni konu açıldı: ${nextBlock.icon} ${nextBlock.name}`) : null,
+          `${need - s.correct} doğru daha gerekiyordu. Yanlışların çalışmada yeniden gelecek.`) : null,
+        unlockedNext && nextBlock ? h("p", { class: "unlock-note" }, `Sıradaki konu: ${nextBlock.icon} ${nextBlock.name}`) : null,
         (ok && s.mode === "test" && App.isBilingual() && !sealedNow) ? h("p", { class: "small" },
           "Şimdi aynı soruları yalnız İngilizce cevapla. Bunu da geçince konu tamamlanır.") : null),
 

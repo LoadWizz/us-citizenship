@@ -96,7 +96,7 @@ const Karaoke = (() => {
    * Sınır gelmeyen cihazda sahte hareket YOK: satır 'okunuyor' nabzıyla ve
    * sabit renkli çapayla durur (dürüst). Kelime-kelime birebir karaoke,
    * ElevenLabs zaman-damgalı kayıtlar gömülünce her cihazda çalışacak. */
-  function play(k, { lang = "en", rate = 0.92, onend = null } = {}) {
+  function play(k, { lang = "en", rate = 0.92, onend = null, clip = null } = {}) {
     reset(k);
     if (!k.spoken.length) { if (onend) onend(); return; }
     k.playing = true;
@@ -112,8 +112,8 @@ const Karaoke = (() => {
       markUpTo(k, si);
     };
 
-    const started = Speech.speak(k.text, {
-      lang, rate,
+    const started = Voice.say(k.text, {
+      lang, rate, clip,
       onboundary,
       onend: () => { if (k.playing) finish(k, onend); }
     });
@@ -121,7 +121,7 @@ const Karaoke = (() => {
 
     /* Güvenlik: onend kaçarsa (bazı mobil motorlar) cömert bir üst sınırda
      * durumu temizle — bu şeridi SÜRMEZ, yalnız takılı kalmayı önler. */
-    const cap = k.spoken.reduce((s, sp) => s + (300 + 70 * k.words[sp.idx].w.length) / rate, 0) + 3000;
+    const cap = k.spoken.reduce((s, sp) => s + (300 + 70 * k.words[sp.idx].w.length) / rate, 0) + (clip ? 15000 : 3000);
     k.timers.push(setTimeout(() => { if (k.playing && !k.done) finish(k, onend); }, cap));
   }
 

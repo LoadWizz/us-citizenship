@@ -176,8 +176,8 @@ const QUESTIONS = [
     note: "Answers will vary. [District of Columbia residents and residents of U.S. territories should answer that D.C. (or the territory where the applicant lives) has no U.S. senators.]",
     q: "Who is one of your state’s U.S. senators now?",
     a: [],
-    tr: "Tennessee'nin iki senatöründen BİRİNİN adını söyle. Mülakattan önce güncel isimleri mutlaka doğrula.",
-    hook: "TN'nin 2 senatörü var — birini ezberle, ikisini bil." },
+    tr: "Eyaletinin iki senatöründen BİRİNİN adını söyle. İsimler seçimle değişir; görüşmeden önce kontrol et.",
+    hook: "Her eyaletin 2 senatörü var. Birini söylemen yeter." },
 
   { id: 24, cat: "GOV_B", star: false, dyn: false, pers: null, note: null,
     q: "How many voting members are in the House of Representatives?",
@@ -213,8 +213,8 @@ const QUESTIONS = [
     note: "Answers will vary. [Residents of territories with nonvoting Delegates or Resident Commissioners may provide the name of that Delegate or Commissioner. Also acceptable is any statement that the territory has no (voting) representatives in Congress.]",
     q: "Name your U.S. representative.",
     a: [],
-    tr: "Chattanooga, Tennessee'nin 3. kongre bölgesindedir (TN-3). Kendi temsilcinin adını söyle; mülakattan önce doğrula.",
-    hook: "Chattanooga = TN-3 bölgesi. Temsilcinin adını ezberle." },
+    tr: "Yaşadığın kongre bölgesinin temsilcisinin adını söyle. Temsilci eyalete göre değil, adrese göre değişir: house.gov'da posta kodunla bul.",
+    hook: "Temsilci = senin BÖLGENİN adamı ya da kadını. Bir kişi, bir isim." },
 
   { id: 30, cat: "GOV_B", star: true, dyn: true, pers: "speaker",
     note: "Visit uscis.gov/citizenship/testupdates for the name of the Speaker of the House of Representatives.",
@@ -410,15 +410,15 @@ const QUESTIONS = [
     note: "Answers will vary. [District of Columbia residents should answer that D.C. does not have a governor.]",
     q: "Who is the governor of your state now?",
     a: [],
-    tr: "Tennessee valisinin adını söyle. Seçimle değişir — mülakattan önce doğrula.",
-    hook: "TN'nin valisi — güncel ismi ezberle ve doğrula." },
+    tr: "Eyaletinin valisinin adını söyle. Seçimle değişir; görüşmeden önce kontrol et.",
+    hook: "Governor = VALİ. Eyaletin başındaki kişi." },
 
   { id: 62, cat: "GOV_B", star: false, dyn: true, pers: "capital",
     note: "Answers will vary. [District of Columbia residents should answer that D.C. is not a state and does not have a capital. Residents of U.S. territories should name the capital of the territory.]",
     q: "What is the capital of your state?",
     a: [],
-    tr: "Tennessee'nin başkenti Nashville'dir. (Chattanooga değil!)",
-    hook: "TN başkenti = NASHVILLE (müzik şehri)." },
+    tr: "Yaşadığın eyaletin başkentini söyle. En büyük şehir her zaman başkent değildir.",
+    hook: "Capital = BAŞKENT. Eyaletininkini bil, ülkeninkiyle karıştırma." },
 
   /* ================= C: Rights and Responsibilities (63-72) ================= */
 
@@ -756,8 +756,8 @@ const QUESTIONS = [
     q: "Name one American Indian tribe in the United States.",
     a: ["Apache", "Blackfeet", "Cayuga", "Cherokee", "Cheyenne", "Chippewa", "Choctaw", "Creek", "Crow", "Hopi", "Huron", "Inupiat", "Lakota", "Mohawk", "Mohegan", "Navajo", "Oneida", "Onondaga", "Pueblo", "Seminole", "Seneca", "Shawnee", "Sioux", "Teton", "Tuscarora"],
     note: "For a complete list of tribes, please visit bia.gov.",
-    tr: "Bir Amerikan Yerli kabilesi söyle. Tennessee için en anlamlısı: Cherokee (bu bölgenin tarihi halkı).",
-    hook: "Chattanooga'da yaşıyorsun → CHEROKEE de." },
+    tr: "Bir Amerikan yerli kabilesi söyle. Söylemesi kolay olan: Cherokee (çeroki).",
+    hook: "Jeep Cherokee'yi düşün → CHEROKEE." },
 
   { id: 118, cat: "HIST_C", star: false, dyn: false, pers: null, note: null,
     q: "Name one example of an American innovation.",
@@ -833,34 +833,37 @@ const QUESTIONS = [
 
 /* Kişiselleştirilmiş cevap tanımları — Settings'ten okunur */
 const PERSONALIZED = {
-  senators:      { label: "Tennessee ABD Senatörleri (2 kişi)", settingKeys: ["senator1", "senator2"], answerTemplate: (s) => [s.senator1, s.senator2].filter(Boolean) },
-  representative:{ label: "TN-3 (Chattanooga) Temsilcisi",      settingKeys: ["representative"],       answerTemplate: (s) => [s.representative].filter(Boolean) },
+  senators:      { label: "Eyaletinin senatörleri (2 kişi)", settingKeys: ["senator1", "senator2"], answerTemplate: (s) => [s.senator1, s.senator2].filter(Boolean) },
+  representative:{ label: "Bölgenin temsilcisi",      settingKeys: ["representative"],       answerTemplate: (s) => [s.representative].filter(Boolean) },
   speaker:       { label: "Temsilciler Meclisi Başkanı",         settingKeys: ["speaker"],              answerTemplate: (s) => [s.speaker].filter(Boolean) },
   president:     { label: "ABD Başkanı",                          settingKeys: ["president"],            answerTemplate: (s) => [s.president].filter(Boolean) },
   vicepresident: { label: "ABD Başkan Yardımcısı",                settingKeys: ["vicepresident"],        answerTemplate: (s) => [s.vicepresident].filter(Boolean) },
   chiefjustice:  { label: "Yüksek Mahkeme Başkanı",               settingKeys: ["chiefjustice"],         answerTemplate: (s) => [s.chiefjustice].filter(Boolean) },
-  governor:      { label: "Tennessee Valisi",                     settingKeys: ["governor"],             answerTemplate: (s) => [s.governor].filter(Boolean) },
-  capital:       { label: "Tennessee Eyalet Başkenti",            settingKeys: ["capital"],              answerTemplate: (s) => [s.capital].filter(Boolean) }
+  governor:      { label: "Eyaletinin valisi",                     settingKeys: ["governor"],             answerTemplate: (s) => [s.governor].filter(Boolean) },
+  capital:       { label: "Eyaletinin başkenti",            settingKeys: ["capital"],              answerTemplate: (s) => [s.capital].filter(Boolean) }
 };
 
-/* Varsayılan yetkili isimleri — SON BİLİNEN değerler, kalıcı gerçek DEĞİL.
- * Kullanıcı Ayarlar ekranından düzenler; uygulama testupdates uyarısı gösterir. */
-const DEFAULT_OFFICIALS = {
+/* Yetkili isimleri: federal dördü burada, eyalet isimleri states-data.js'te.
+ * Kullanıcının elle yazdığı isim (settings.officialsEdited) hep önce gelir.
+ * Kaynak: uscis.gov/citizenship/testupdates, 27 Aralık 2026'da okundu. */
+const FEDERAL_OFFICIALS = {
   president:      "Donald Trump",
   vicepresident:  "JD Vance",
   speaker:        "Mike Johnson",
-  chiefjustice:   "John Roberts",
-  governor:       "Bill Lee",
-  senator1:       "Marsha Blackburn",
-  senator2:       "Bill Hagerty",
-  representative: "Chuck Fleischmann",
-  capital:        "Nashville"
+  chiefjustice:   "John Roberts"
 };
+const OFFICIAL_KEYS = ["president", "vicepresident", "speaker", "chiefjustice", "governor", "senator1", "senator2", "representative", "capital"];
+function officialsFor(state) {
+  const base = { ...FEDERAL_OFFICIALS, governor: "", senator1: "", senator2: "", representative: "", capital: "" };
+  if (state === "DC") return { ...base, ...DC_OFFICIALS };
+  const r = STATES.find(s => s[0] === state);
+  return r ? { ...base, capital: r[2], governor: r[3], senator1: r[4], senator2: r[5] } : base;
+}
 
 /* Bir sorunun etkin (çalışılabilir) cevap listesini döndürür */
 function effectiveAnswers(question, officials) {
   if (question.pers && PERSONALIZED[question.pers]) {
-    const fromSettings = PERSONALIZED[question.pers].answerTemplate(officials || DEFAULT_OFFICIALS);
+    const fromSettings = PERSONALIZED[question.pers].answerTemplate(officials || officialsFor(null));
     if (fromSettings.length) return fromSettings;
   }
   return question.a;

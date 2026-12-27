@@ -15,6 +15,7 @@
 const DB = (() => {
   const NAME = "us-citizenship";
   const VERSION = 3;
+  const PERSONAL_KEYS = ["wizard", "myAnswers"];
   let _db = null;
 
   function open() {
@@ -86,7 +87,7 @@ const DB = (() => {
 
     /* --- days (streak) --- */
     async markToday() {
-      const date = new Date().toISOString().slice(0, 10);
+      const date = Day.key();
       return tx("days", "readwrite", s => s.put({ date }));
     },
     async getAllDays()     { const db = await open(); return reqToPromise(db.transaction("days").objectStore("days").getAll()); },
@@ -103,11 +104,12 @@ const DB = (() => {
     },
 
     /* --- dışa/içe aktarma --- */
-    async exportAll() {
+    /* withPersonal: sihirbaz cevapları ve kişisel notlar YALNIZ kullanıcı isterse */
+    async exportAll({ withPersonal = false } = {}) {
       const [cards, exams, days, blocks] = await Promise.all([this.getAllCards(), this.getAllExams(), this.getAllDays(), this.getAllBlocks()]);
-      const kvKeys = ["settings"];
-      const kv = {};
-      for (const k of kvKeys) kv[k] = await this.getKV(k);
+      const kv = { settings: { ...(await this.getKV("settings") || {}) } };
+      delete kv.settings.apiKey;                       // anahtar yedeğe girmez
+      if (withPersonal) for (const k of PERSONAL_KEYS) kv[k] = await this.getKV(k);
       return { version: 2, blockScheme: BLOCK_SCHEME, exportedAt: new Date().toISOString(), cards, exams, days, blocks, kv };
     },
     async importAll(data) {
@@ -120,7 +122,11 @@ const DB = (() => {
       await this.setKV("blocks_v7", null);
       await this.setKV("blockScheme", data.blockScheme || null);
       if (data.blocks) for (const b of data.blocks) await this.putBlock(b);
-      if (data.kv && data.kv.settings) await this.setKV("settings", data.kv.settings);
+      if (data.kv && data.kv.settings) {
+        const now = await this.getKV("settings") || {};
+        await this.setKV("settings", { ...data.kv.settings, apiKey: data.kv.settings.apiKey || now.apiKey || "" });
+      }
+      for (const k of PERSONAL_KEYS) if (data.kv && data.kv[k]) await this.setKV(k, data.kv[k]);
     }
   };
 })();

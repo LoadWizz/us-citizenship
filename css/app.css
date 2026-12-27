@@ -350,16 +350,32 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 /* ---------- renkli ipucu (Von Restorff: yalnız ipucu ayrışır) ---------- */
 .cue { font-weight: 800; border-radius: 6px; padding: 0 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.cue-GOV_A  { color: #6366f1; background: rgba(99,102,241,0.12); }
-.cue-GOV_B  { color: #3b82f6; background: rgba(59,130,246,0.12); }
-.cue-GOV_C  { color: #06b6d4; background: rgba(6,182,212,0.12); }
-.cue-HIST_A { color: #d97706; background: rgba(217,119,6,0.12); }
-.cue-HIST_B { color: #ea580c; background: rgba(234,88,12,0.12); }
-.cue-HIST_C { color: #dc2626; background: rgba(220,38,38,0.10); }
-.cue-SYM    { color: #059669; background: rgba(16,185,129,0.12); }
-.cue-HOL    { color: #65a30d; background: rgba(132,204,22,0.14); }
-:root[data-theme="dark"] .cue-GOV_A, :root:not([data-theme="light"]) .cue-GOV_A { color: #a5b4fc; }
-:root[data-theme="dark"] .cue-HIST_C, :root:not([data-theme="light"]) .cue-HIST_C { color: #fca5a5; }
+.cue-GOV_A { color: #4338ca; background: rgba(99,102,241,0.12); }
+.cue-GOV_B { color: #1d4ed8; background: rgba(59,130,246,0.12); }
+.cue-GOV_C { color: #0e7490; background: rgba(6,182,212,0.12); }
+.cue-HIST_A { color: #b45309; background: rgba(217,119,6,0.12); }
+.cue-HIST_B { color: #c2410c; background: rgba(234,88,12,0.12); }
+.cue-HIST_C { color: #b91c1c; background: rgba(220,38,38,0.12); }
+.cue-SYM { color: #047857; background: rgba(16,185,129,0.12); }
+.cue-HOL { color: #4d7c0f; background: rgba(132,204,22,0.12); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cue-GOV_A { color: #a5b4fc; }
+  :root:not([data-theme="light"]) .cue-GOV_B { color: #93c5fd; }
+  :root:not([data-theme="light"]) .cue-GOV_C { color: #67e8f9; }
+  :root:not([data-theme="light"]) .cue-HIST_A { color: #fcd34d; }
+  :root:not([data-theme="light"]) .cue-HIST_B { color: #fdba74; }
+  :root:not([data-theme="light"]) .cue-HIST_C { color: #fca5a5; }
+  :root:not([data-theme="light"]) .cue-SYM { color: #6ee7b7; }
+  :root:not([data-theme="light"]) .cue-HOL { color: #bef264; }
+}
+:root[data-theme="dark"] .cue-GOV_A { color: #a5b4fc; }
+:root[data-theme="dark"] .cue-GOV_B { color: #93c5fd; }
+:root[data-theme="dark"] .cue-GOV_C { color: #67e8f9; }
+:root[data-theme="dark"] .cue-HIST_A { color: #fcd34d; }
+:root[data-theme="dark"] .cue-HIST_B { color: #fdba74; }
+:root[data-theme="dark"] .cue-HIST_C { color: #fca5a5; }
+:root[data-theme="dark"] .cue-SYM { color: #6ee7b7; }
+:root[data-theme="dark"] .cue-HOL { color: #bef264; }
 
 /* ---------- bilingual soru kartı ---------- */
 .qtext-native { font-size: 1.15rem; color: var(--text); opacity: 0.95; }
@@ -567,3 +583,76 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .others-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 .others-list { margin: 0; padding-left: 20px; color: var(--muted); }
 .others-list li { margin: 2px 0; font-size: 0.88rem; }
+
+/* =========================================================================
+ * v18 — sihirbaz, öğretme akışı, dinleme, form, geniş ekran
+ * ========================================================================= */
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.banner { border: none; width: 100%; font-family: inherit; text-align: left; cursor: pointer; min-height: 48px; line-height: 1.35; }
+.banner-info { background: var(--accent-33); color: var(--text); }
+.warn-card { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
+.warn-card a { color: inherit; }
+.warn-card .muted { color: inherit; opacity: 0.85; }
+#toast { white-space: normal; text-align: center; border-radius: 18px; width: max-content; }
+
+.wizard-q { font-size: 1.45rem; line-height: 1.3; margin-top: 12px; }
+.wizard-body { display: flex; flex-direction: column; gap: 10px; }
+.choice { text-align: left; }
+.chosen { border: 2px solid var(--accent); }
+.big-input { font-size: 1.2rem; padding: 14px; min-height: 54px; background: var(--card); }
+.plan-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.plan-row:last-of-type { border-bottom: none; }
+.plan-row b { text-align: right; }
+.plan-big { font-size: 1.6rem; font-weight: 800; margin: 2px 0 4px; }
+
+.teach-stage, .answer-box, #answer-area { display: flex; flex-direction: column; gap: 10px; }
+.officer-row { display: flex; align-items: center; gap: 10px; }
+.officer-img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.officer-none { display: flex; align-items: center; justify-content: center; background: var(--ring-bg); font-size: 1.4rem; }
+.guess { min-height: 84px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.guess-bar { width: 70%; height: 6px; border-radius: 3px; background: var(--ring-bg); overflow: hidden; margin-top: 8px; }
+.guess-fill { height: 100%; background: var(--accent); animation: guess-run 4s linear forwards; transform-origin: left; }
+@keyframes guess-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.link-card { display: flex; flex-direction: column; gap: 10px; }
+.link-card .mnemo-card { padding: 0; }
+.link-text { font-size: 1.05rem; line-height: 1.45; font-weight: 600; }
+.scene-img { width: 100%; border-radius: 12px; display: block; aspect-ratio: 4 / 3; object-fit: cover; }
+.grade-row.two { grid-template-columns: 1fr 1fr; }
+.speech-status.warn { background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 10px; }
+.why-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fix-card { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.pair { padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.pair-on { outline: 2px solid var(--ok); }
+.pron-word { text-align: center; font-size: 1.15rem; font-weight: 700; margin-top: 6px; }
+
+.listen-card { min-height: 190px; justify-content: center; text-align: center; }
+.listen-answer { min-height: 1.6em; font-size: 1.25rem; font-weight: 800; color: var(--ok); }
+.voice-state { font-weight: 700; min-height: 1.5em; }
+
+.form-q { padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
+.form-q:last-child { border-bottom: none; }
+.form-easy { color: var(--accent); font-weight: 600; }
+.form-q .small-btn, .row-between .small-btn { align-self: flex-start; white-space: nowrap; flex-shrink: 0; }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01s !important; transition: none !important; } .guess-fill { animation-duration: 4s !important; } }
+
+/* ---------- bilgisayar ve yatay tablet ---------- */
+@media (min-width: 900px) {
+  body { padding-bottom: 32px; padding-left: 104px; }
+  #view { max-width: 720px; }
+  #view:has(.home) { max-width: 1080px; }
+  .page { padding: 32px 24px; }
+  .home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: start; }
+  .home-side { max-height: none; }
+  #nav { top: 0; right: auto; bottom: 0; width: 104px; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 24px 8px; border-top: none; border-right: 1px solid var(--border); }
+  .navbtn { flex: 0 0 auto; font-size: 0.78rem; min-height: 64px; }
+  #sheet { left: 116px; right: auto; bottom: 16px; width: 340px; border-radius: 20px; transform: translateY(calc(100% + 40px)); }
+  #toast { bottom: 32px; }
+  .btn:hover, .block-row:hover, .navbtn:hover { filter: brightness(0.96); }
+}
+.home-main, .home-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.home .btn-primary .btn-sub { opacity: 0.95; }
+/* alçak ekran (yatay telefon) */
+@media (max-height: 480px) and (max-width: 899px) { #nav { position: static; } body { padding-bottom: 0; } }
+@media (min-width: 900px) { .heatmap { grid-template-columns: repeat(16, 1fr); } }

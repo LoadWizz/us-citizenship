@@ -2,7 +2,7 @@
  * selfcheck.js — Veri ve mantık bütünlüğü kendini-doğrulama.
  * Başlangıçta çalışır; sonuçlar konsola ve Ayarlar ekranına yazılır.
  * Kapsam: 128 soru, yıldızlı 20, dinamik 8, ipucu benzersizliği, TR paketi,
- * blok bölüşümü, %85 mühür matematiği, 12/20 sınav matematiği, SRS,
+ * blok bölüşümü, konu sınavı ve deneme eşiği, tekrar düzeni,
  * (yüklüyse) entitlement kapıları.
  * ========================================================================= */
 "use strict";
@@ -151,7 +151,7 @@ const SelfCheck = (() => {
     /* ---------- 5) Blok bölüşümü ---------- */
     const allBlockIds = BLOCKS.flatMap(b => b.ids);
     const blockSet = new Set(allBlockIds);
-    ok("Bloklar 128 soruyu tam ve çakışmasız bölüyor",
+    ok("Konular 128 soruyu tam ve çakışmasız bölüyor",
        allBlockIds.length === 128 && blockSet.size === 128 &&
        ids.every(id => blockSet.has(id)),
        `toplam: ${allBlockIds.length}, benzersiz: ${blockSet.size}`);
@@ -166,68 +166,47 @@ const SelfCheck = (() => {
        conv(oldAll("learning")).every(s => s === "learning") &&
        onlyFirst[0] === "learning" && onlyFirst.slice(1).every(s => s === "locked"));
 
-    /* ---------- 6) Mühür matematiği (%85, ceil) ---------- */
+    /* ---------- 6) Konu sınavı matematiği (%85, ceil) ---------- */
     const thrOk =
       Blocks.passNeed(20) === 17 && Blocks.passNeed(19) === 17 &&
       Blocks.passNeed(18) === 16 && Blocks.passNeed(17) === 15 &&
       Blocks.passNeed(16) === 14 &&
       Blocks.passed(17, 20) === true && Blocks.passed(16, 20) === false;
-    ok("Blok/mühür eşiği doğru (ceil %85)", thrOk);
+    ok("Konu sınavı eşiği doğru (ceil %85)", thrOk);
 
     /* ---------- 7) Deneme sınavı matematiği (12/20) ---------- */
     ok("Sınav matematiği (12/20 geçer, 11/20 kalır)",
        examPassed(12, 20) === true && examPassed(11, 20) === false && examPassed(20, 20) === true);
 
-    /* ---------- 8) SRS + successive relearning ---------- */
+    /* ---------- 8) Tekrar düzeni ve "biliyorsun" ölçüsü ---------- */
     let srsOk = true;
     try {
-      let c = SRS.newCard(1);
-      c = SRS.grade(c, 2);
-      srsOk = srsOk && c.state === "learning";
-      c = SRS.grade(c, 2);
-      srsOk = srsOk && c.state === "review" && c.interval === 1;
-      const before = c.interval;
-      c = SRS.grade(c, 2);
-      srsOk = srsOk && c.interval > before;
-      c = SRS.grade(c, 0);
-      srsOk = srsOk && c.state === "learning" && c.lapses === 1;
-      /* ustalık: 2 farklı gün EN doğru */
-      srsOk = srsOk && !SRS.isMastered({ enCorrectDays: ["2026-01-01"] });
-      srsOk = srsOk && SRS.isMastered({ enCorrectDays: ["2026-01-01", "2026-01-03"] });
+      const t0 = Day.startMs("2026-03-02") + 10 * 3600e3, at = d => Day.startMs(Day.addDays("2026-03-02", d)) + 10 * 3600e3;
+      let c = SRS.grade(SRS.newCard(1), true, { spoken: true, now: t0 });
+      srsOk = c.interval === 1;
+      c = SRS.grade(c, true, { spoken: true, now: at(1) }); srsOk = srsOk && c.interval >= 2 && !SRS.isMastered(c, at(1));
+      c = SRS.grade(c, false, { now: at(4) }); srsOk = srsOk && c.stage === 0 && c.enCorrectDays.length === 0;
     } catch (e) { srsOk = false; }
-    ok("SRS + ustalık (2 farklı gün EN) testi", srsOk);
+    ok("Tekrar günleri doğru", srsOk);
 
-    /* ---------- 8b) Eşleştirici v2 (göçmen-dostu STT kabulü) ---------- */
-    if (typeof Speech !== "undefined" && Speech.matchAnswer) {
-      const M = (t, a) => Speech.matchAnswer([t], a);
-      const mOk =
-        M("27", ["Twenty-seven (27)"]).match === true &&                       // S7 sayı bugı (rakam)
-        M("twenty seven", ["Twenty-seven (27)"]).match === true &&             // sayı kelimesi
-        M("first president", ["First president of the United States"]).match === true && // alt küme kabulü
-        M("president", ["First president of the United States"]).match === false &&      // cılız cevap reddi
-        M("the constitution", ["(U.S.) Constitution"]).match === true &&
-        M("constetution", ["(U.S.) Constitution"]).tier === "yakın" &&          // aksan hata payı
-        M("constitutions", ["(U.S.) Constitution"]).match === true &&           // çoğul kökü
-        M("supreme court", ["Supreme Court"]).tier === "tam" &&
-        M("terrorists attacked america", ["Terrorists attacked the United States"]).match === true && // eş anlam
-        M("fourteenth amendment", ["14th Amendment"]).match === true &&        // sıra sayısı
-        M("world war two", ["World War II"]).match === true &&                 // romen rakamı
-        M("washington dc", ["Washington, D.C."]).match === true &&
-        M("four hundred thirty five", ["Four hundred thirty-five (435)"]).match === true &&
-        M("bla bla bla", ["Supreme Court"]).match === false;
-      ok("Eşleştirici v2 (sayı katlama, alt küme, hata payı, eş anlam)", mOk);
+    /* ---------- 8b) Cevap kuralları ---------- */
+    const M = (id, t) => { const q = QUESTIONS[id - 1]; return Speech.matchAnswer([t], q.a, q).match; };
+    ok("Her sorunun kendi cevabı kabul ediliyor", QUESTIONS.every(q => !q.a.length || Lang.speakableAnswers(q, {}).length === 0 || Speech.matchAnswer([Lang.speakableAnswers(q, {}).map(Speech.speakable).join(" and ")], q.a, q).match),
+      QUESTIONS.filter(q => q.a.length && Lang.speakableAnswers(q, {}).length && !Speech.matchAnswer([Lang.speakableAnswers(q, {}).map(Speech.speakable).join(" and ")], q.a, q).match).map(q => q.id).join(","));
+    ok("Boş ve ilgisiz cevap kabul edilmiyor", !QUESTIONS.some(q => M(q.id, "bla bla bla")));
+    ok("Her soruda cevap kuralı var", QUESTIONS.every(q => !!ACCEPT[q.id] !== !!q.dyn));
 
-      const echoOk =
-        Speech.looksLikeEcho("What is the highest court in the United States?",
-          "what is the highest court in the united states", ["Supreme Court"]) === true &&
-        Speech.looksLikeEcho("What is the highest court in the United States?",
-          "supreme court", ["Supreme Court"]) === false;
-      ok("Yankı tespiti (cevap kelimeleri yankı sanılmaz)", echoOk);
-
-      ok("Ses metni: parantez içeriği okunmaz (çift sayı bugı)",
-         Speech.speakable("Four (4) years") === "Four years" &&
-         Speech.speakable("(U.S.) Constitution") === "Constitution");
-    }
+    /* ---------- 8c) Form, eyalet ve okuma verisi ---------- */
+    ok("Formda 73 soru, hepsinin anlamı var", N400_QUESTIONS.length === 73 && N400_QUESTIONS.every(q => q.en && q.easy && q.tr));
+    ok("50 eyalet tam", STATES.length === 50 && STATES.every(r => r.slice(0, 6).every(Boolean)));
+    const outside = (list, vocab) => {
+      const words = x => x.toLowerCase().replace(/[?.,/()]/g, " ").split(" ").filter(Boolean);
+      const known = new Set(vocab.flatMap(g => g.words.flatMap(words)));
+      return [...new Set(list.flatMap(x => words(x.en)).filter(w => !known.has(w)))];
+    };
+    const badR = outside(READING_SENTENCES, READING_VOCAB), badW = outside(ENGLISH_SENTENCES, WRITING_VOCAB);
+    ok("Okuma cümleleri resmî kelime listesinden", badR.length === 0, badR.join(","));
+    ok("Yazma cümleleri resmî kelime listesinden", badW.length === 0, badW.join(","));
 
     /* ---------- 9) Entitlement kapıları (modül yüklüyse) ---------- */
     if (typeof Entitlements !== "undefined") {

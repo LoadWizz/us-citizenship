@@ -89,7 +89,7 @@ const BEST_ANSWERS = {
   113: [0],        // Fought for civil rights
   115: [0],        // Terrorists attacked the United States
   116: [1],        // War in Afghanistan
-  117: [3],        // Cherokee (Chattanooga'nın tarihi halkı!)
+  117: [3],        // Cherokee (söylemesi kolay)
   118: [0],        // Light bulb
   120: [0],        // New York (Harbor)
   121: [0],        // (Because there were) 13 original colonies

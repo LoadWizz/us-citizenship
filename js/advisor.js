@@ -12,7 +12,6 @@ const Advisor = (() => {
     const out = [];
     const states = await Blocks.getAllStates();
     const cards = await App.cards();
-    const stats = await App.planStats();
     const exams = await DB.getAllExams();
     const current = await Blocks.current();
 
@@ -29,15 +28,10 @@ const Advisor = (() => {
       }
     }
 
-    /* 2) Tekrar borcu birikti mi? (aralıklı tekrar disiplini) */
-    if (stats.due >= 15) {
-      out.push({ icon: "⏰", text: `${stats.due} tekrar birikti — yeni konudan önce tekrarları bitir`, action: { route: "/study" } });
-    }
-
     /* 3) Aktif blokta sınav zamanı mı? (tüm kartlar en az bir kez görüldü) */
     if (current && out.length < 2) {
       const st = states.get(current.id);
-      const allSeen = current.ids.every(id => (cards.get(id) || {}).seen > 0);
+      const allSeen = current.ids.every(id => (cards.get(id) || {}).seen > 0 || !App.hasAnswer(QUESTIONS[id - 1]));
       if (st.status === "learning" && allSeen) {
         if (st.bestTest && !st.bestTest.passed) {
           out.push({
@@ -58,8 +52,8 @@ const Advisor = (() => {
     /* 4) Karma tekrar (interleaving) — 2+ mühürlü blok varsa ve bugün yapılmadıysa */
     const sealedCount = BLOCKS.filter(b => states.get(b.id).status === "sealed").length;
     if (sealedCount >= 2 && out.length < 2) {
-      const today = new Date().toISOString().slice(0, 10);
-      const mixedToday = exams.some(e => e.type === "mixed" && e.date.slice(0, 10) === today);
+      const today = Day.key();
+      const mixedToday = exams.some(e => e.type === "mixed" && Day.key(e.date) === today);
       if (!mixedToday) {
         out.push({ icon: "🔀", text: "Bitirdiğin konulardan karışık 10 soru çöz", action: { route: "/blocktest", mode: "mixed" } });
       }
@@ -67,7 +61,7 @@ const Advisor = (() => {
 
     /* 5) Hepsi mühürlüyse: deneme sınavı temposu */
     if (sealedCount === BLOCKS.length && out.length < 2) {
-      out.push({ icon: "🎓", text: "Bütün konuları bitirdin! Sınava kadar haftada 2-3 deneme sınavı çöz", action: { route: "/exam" } });
+      out.push({ icon: "🎓", text: "Bütün konuları bitirdin. Haftada bir deneme sınavı çöz", action: { route: "/exam" } });
     }
 
     return out.slice(0, 2);

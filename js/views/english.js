@@ -13,7 +13,7 @@ const EnglishView = {
 
     root.appendChild(h("div", { class: "page" },
       h("h1", {}, "🇬🇧 İngilizce Testi"),
-      h("p", { class: "muted" }, "Gerçek sınavda: 1 cümle okursun + 1 cümle yazarsın (her biri için 3 hak, 1 doğru yeter)."),
+      h("p", { class: "muted" }, "Gerçek sınavda okuma ve yazma için ayrı ayrı en çok 3 cümle verilir; birini doğru yapman yeter. Buradaki cümleler örnektir, gerçek cümleler açıklanmaz."),
 
       h("button", { class: "btn btn-primary btn-big", onclick: () => this.dictation() }, "✍️ Dikte Pratiği (Yazma)"),
       h("button", { class: "btn btn-outline btn-big", onclick: () => this.reading() }, "📖 Sesli Okuma Pratiği"),
@@ -46,7 +46,7 @@ const EnglishView = {
         root.appendChild(h("div", { class: "page center-page" },
           h("div", { class: "big-emoji" }, correct >= 7 ? "🎉" : "💪"),
           h("h2", {}, `${correct} / ${pool.length} doğru`),
-          h("p", { class: "muted" }, "Gerçek sınavda 3 haktan 1 doğru yeter — sen 10'da " + correct + " yaptın."),
+          h("p", { class: "muted" }, "Gerçek sınavda 3 cümleden 1 doğru yeter."),
           h("button", { class: "btn btn-primary btn-big", onclick: () => this.dictation() }, "🔄 Tekrar"),
           h("button", { class: "btn btn-ghost", onclick: () => this.render(root) }, "← Geri")));
         DB.markToday();
@@ -58,13 +58,14 @@ const EnglishView = {
 
       const check = () => {
         const res = Speech.compareDictation(s.en, input.value);
-        const pass = res.ratio >= 0.8 && Math.abs(res.extra) <= 1;
+        const pass = res.pass;
         if (pass) correct++;
         feedback.innerHTML = "";
         feedback.appendChild(h("div", { class: `card ${pass ? "ok-bg" : "fail-bg2"}` },
-          h("b", {}, pass ? "✅ Doğru!" : "❌ Tam değil"),
+          h("b", {}, pass ? "✅ Doğru" : "Tam değil"),
           h("div", { class: "dict-words" },
             res.words.map(w => h("span", { class: w.ok ? "w-ok" : "w-bad" }, w.word + " "))),
+          res.abbreviation ? h("p", { class: "small" }, h("b", {}, `“${res.abbreviation}” kısaltma. `), "Sınavda kısaltma yazma, kelimeyi tam yaz.") : null,
           h("div", { class: "small muted" }, "Doğrusu: " + s.en),
           h("div", { class: "small muted" }, "🇹🇷 " + s.tr),
           h("button", { class: "btn btn-primary", style: { marginTop: "10px" }, onclick: () => { idx++; renderOne(); } }, "Sonraki →")));
@@ -94,7 +95,7 @@ const EnglishView = {
   reading() {
     const { h } = UI;
     const root = this.root;
-    const pool = [...ENGLISH_SENTENCES].sort(() => Math.random() - 0.5).slice(0, 10);
+    const pool = [...READING_SENTENCES].sort(() => Math.random() - 0.5).slice(0, 10);
     let idx = 0, correct = 0;
 
     const renderOne = () => {
@@ -121,20 +122,19 @@ const EnglishView = {
           h("span", { class: "muted" }, `${idx + 1} / ${pool.length}`),
           h("span", { style: { width: "52px" } })),
         h("div", { class: "card" },
-          h("p", { class: "muted small" }, "Bu cümleyi YÜKSEK SESLE oku:"),
+          h("p", { class: "muted small" }, "Bu soruyu yüksek sesle oku. Cevap vermen gerekmez:"),
           h("div", { class: "read-sentence", lang: "en" }, s.en),
           h("div", { class: "small muted" }, "🇹🇷 " + s.tr),
           h("div", { class: "step-btns" },
             Speech.ttsAvailable ? h("button", { class: "btn btn-outline", onclick: () => Speech.speak(s.en, { rate: App.rateFor("en") }) }, "Doğru Telaffuzu Dinle") : null,
-            Speech.sttAvailable ? h("button", {
+            Speech.micUsable() ? h("button", {
               class: "btn btn-primary", id: "mic-btn",
               onclick: () => {
                 status.textContent = "🎙️ Dinliyorum — cümleyi oku";
                 document.getElementById("mic-btn").classList.add("listening");
                 Speech.listen({
                   onResult: (alts) => {
-                    const res = Speech.compareDictation(s.en, alts[0]);
-                    if (res.ratio >= 0.7) { status.innerHTML = "✅ Güzel okudun!"; status.className = "speech-status ok"; }
+                    if (alts.some(a => Speech.compareDictation(s.en, a, { spoken: true }).pass)) { status.innerHTML = "✅ Doğru okudun"; status.className = "speech-status ok"; }
                     else { status.innerHTML = `Duyulan: “${UI.esc(alts[0])}” — tekrar dene veya doğru telaffuzu dinle`; status.className = "speech-status"; }
                   },
                   onError: () => { status.textContent = "Ses tanıma çalışmadı — kendin değerlendir"; },

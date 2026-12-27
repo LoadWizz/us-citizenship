@@ -15,6 +15,10 @@
  * ========================================================================= */
 "use strict";
 
+/* TEK ANAHTAR: false iken bütün sorular ve özellikler herkese açıktır, ödeme
+ * ekranları görünmez. Ödeme kodu silinmedi; true yapılınca eski düzen döner. */
+const PAYMENTS_ON = false;
+
 const Entitlements = (() => {
   const GRACE_MS = 7 * 24 * 60 * 60 * 1000; // 7 gün çevrimdışı hoşgörü
   let state = null; // {plan, expiresAt, token, email, source, status, verifiedAt}
@@ -43,9 +47,10 @@ const Entitlements = (() => {
     return state;
   }
 
-  function current() { return state; }
+  function current() { return PAYMENTS_ON ? state : null; }
 
   function has(feature) {
+    if (!PAYMENTS_ON) return true;
     if (!state) return false;
     if (!isActive(state)) return false;
     return planHas(state.plan, feature);

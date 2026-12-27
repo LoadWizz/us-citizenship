@@ -83,7 +83,9 @@ const Speech = (() => {
     next(0);
   }
 
-  function stopSpeaking() { if (ttsAvailable) speechSynthesis.cancel(); }
+  let stopHook = null;            // kayıtlı ses çalar da birlikte sussun (media.js)
+  function onStop(fn) { stopHook = fn; }
+  function stopSpeaking() { if (stopHook) stopHook(); if (ttsAvailable) speechSynthesis.cancel(); }
   function isSpeaking() { return ttsAvailable && (speechSynthesis.speaking || speechSynthesis.pending); }
 
   /* ---------- STT ---------- */
@@ -93,7 +95,10 @@ const Speech = (() => {
   let micBlocked = false;
   let sttFailCount = 0;
 
-  function micUsable() { return sttAvailable && !micBlocked && sttFailCount < 3; }
+  /* iPhone'da ana ekrana eklenen uygulamada ses tanıma çalışmıyor
+   * (bugs.webkit.org/show_bug.cgi?id=225298); orada ses kaydı yolu kullanılır. */
+  const iosHomeScreen = window.navigator && window.navigator.standalone === true;
+  function micUsable() { return sttAvailable && !iosHomeScreen && !micBlocked && sttFailCount < 3; }
 
   function sttErrorMessage(err) {
     switch (err) {
@@ -176,6 +181,7 @@ const Speech = (() => {
       const w = words[i];
       if (w === "ii") { out.push("2"); i++; continue; }
       if (w === "iii") { out.push("3"); i++; continue; }
+      if (w === "hundred") { out.push("100"); i++; continue; }
       if (ORD_TEENS[w] !== undefined) { out.push(ordinal(ORD_TEENS[w])); i++; continue; }
       if (ORD_TENS[w] !== undefined) { out.push(ordinal(ORD_TENS[w])); i++; continue; }
       if (ORD_ONES[w] !== undefined) { out.push(ordinal(ORD_ONES[w])); i++; continue; }
@@ -185,6 +191,7 @@ const Speech = (() => {
         let val = 0, j = i, ord = null;
         if (ONES[words[j]] !== undefined && words[j + 1] === "hundred") {
           val = ONES[words[j]] * 100; j += 2;
+          if (words[j] === "and" && (TENS[words[j + 1]] || TEENS[words[j + 1]] || ONES[words[j + 1]])) j++;
           if (TENS[words[j]] !== undefined) {
             val += TENS[words[j]]; j++;
             if (ONES[words[j]] !== undefined) { val += ONES[words[j]]; j++; }
@@ -195,7 +202,14 @@ const Speech = (() => {
           val = TENS[w]; j++;
           if (ONES[words[j]] !== undefined) { val += ONES[words[j]]; j++; }
           else if (ORD_ONES[words[j]] !== undefined) { val += ORD_ONES[words[j]]; ord = true; j++; }
-        } else if (TEENS[w] !== undefined) { val = TEENS[w]; j++; }
+        } else if (TEENS[w] !== undefined) {
+          val = TEENS[w]; j++;
+          /* yıl okunuşu: "eighteen seventy" = 1870, "seventeen seventy six" = 1776 */
+          if (TENS[words[j]] !== undefined) {
+            val = val * 100 + TENS[words[j]]; j++;
+            if (ONES[words[j]] !== undefined) { val += ONES[words[j]]; j++; }
+          } else if (TEENS[words[j]] !== undefined) { val = val * 100 + TEENS[words[j]]; j++; }
+        }
         else { val = ONES[w]; j++; }
         out.push(ord ? ordinal(val) : String(val));
         i = j;
@@ -212,12 +226,15 @@ const Speech = (() => {
   function normalize(text) {
     let t = (text || "").toLowerCase()
       .replace(/[’']/g, "")
-      .replace(/[.,!?;:"()\[\]\-–—\/]/g, " ")
+      .replace(/[.,!?;:"“”()\[\]\-–—\/]/g, " ")
       .replace(/\s+/g, " ")
       .trim()
+      .replace(/\bu s s r\b/g, "ussr")
       .replace(/\bamerica\b/g, "united states")
       .replace(/\busa\b/g, "united states")
       .replace(/\bu s\b/g, "united states")
+      .replace(/\bthe us\b/g, "the united states")
+      .replace(/\bwar i\b/g, "war one")
       .replace(/\bd c\b/g, "dc");
     return foldNumbers(t.split(" ").filter(Boolean)).join(" ");
   }
@@ -226,6 +243,7 @@ const Speech = (() => {
    * İki taraf da aynı işlemden geçtiği için tutarlıdır. */
   function stem(w) {
     let s = w;
+    if (/(x|ch|sh|ss)es$/.test(s)) return s.slice(0, -2);   // taxes → tax
     if (s.endsWith("s") && s.length > 3 && !s.endsWith("ss") && !s.endsWith("us") && !s.endsWith("is")) s = s.slice(0, -1);
     return s;
   }
@@ -261,8 +279,173 @@ const Speech = (() => {
     return 0;
   }
 
+  /* ---------- soru kurallı eşleştirme (v3) ---------- */
+  const NEG = new Set(["not","no","never","none","nobody","nothing","without","cannot","cant","dont","doesnt","didnt",
+    "isnt","arent","wasnt","werent","wont","shouldnt","couldnt","wouldnt","neither","nor","non"]);
+  /* Zıt anlamlı ya da başka anlama gelen, harfçe yakın kelimeler: hata payı işlemez */
+  const KNOWN_EXTRA = ["dependent","dependence","republican","constitutional","unconstitutional","unequal","inequality","unfair",
+    "opposed","legislator","federation","communion","communist","immigration","information","colon","austria","australia"];
+  let _vocab = null;
+  function vocab() {
+    if (_vocab) return _vocab;
+    _vocab = new Set(KNOWN_EXTRA.map(stem));
+    if (typeof QUESTIONS !== "undefined")
+      for (const q of QUESTIONS) for (const t of [q.q, ...q.a]) for (const w of ruleTokens(t)) _vocab.add(w);
+    if (typeof ACCEPT !== "undefined")
+      for (const r of Object.values(ACCEPT)) for (const w of ((r.items || []).join(" ").match(/[a-z]+/g) || [])) _vocab.add(stem(w));
+    return _vocab;
+  }
+  /* "united states" tek kelime olur ki "state" sanılmasın */
+  function ruleTokens(text) {
+    return normalize(text)
+      .replace(/\bnorth and south carolina\b/g, "north carolina south carolina")
+      .replace(/\bsouth and north carolina\b/g, "south carolina north carolina")
+      .replace(/\bwest virginia\b/g, "westvirginia")
+      .replace(/\bunited states\b/g, "unitedstates")
+      .split(" ").filter(Boolean).map(stem);
+  }
+  function softEq(want, heard) {
+    if (want === heard) return 1;
+    if (vocab().has(heard)) return 0;            // gerçek ama başka bir kelime
+    return tokenMatch(want, heard);
+  }
+
+  const _compiled = new Map();
+  function compileItem(src) {
+    if (_compiled.has(src)) return _compiled.get(src);
+    const alts = src.split(";").map(p => {
+      const groups = p.trim().split(/\s+/).map(g => ({
+        key: g.includes("*"),
+        neg: g.split("|").includes("!"),
+        words: g.replace(/\*/g, "").split("|").filter(w => w !== "!").map(w => ruleTokens(w.replace(/_/g, " ")))
+      }));
+      if (!groups.some(g => g.key)) groups[groups.length - 1].key = true;
+      return groups;
+    });
+    _compiled.set(src, alts);
+    return alts;
+  }
+  /* Grubun metinde geçtiği yerler: [{at, fuzzy}] */
+  function groupHits(g, T) {
+    const hits = [];
+    if (g.neg) T.forEach((w, i) => { if (NEG.has(w)) hits.push({ at: i, fuzzy: false }); });
+    for (const phrase of g.words) {
+      for (let i = 0; i + phrase.length <= T.length; i++) {
+        let fz = false, ok = true;
+        for (let k = 0; k < phrase.length; k++) {
+          const m = softEq(phrase[k], T[i + k]);
+          if (!m) { ok = false; break; }
+          if (m === 2) fz = true;
+        }
+        if (ok) hits.push({ at: i, fuzzy: fz });
+      }
+      /* bölünmüş duyulan kelime: "york town" = yorktown */
+      if (phrase.length === 1 && phrase[0].length >= 7)
+        for (let i = 0; i + 1 < T.length; i++) if (T[i] + T[i + 1] === phrase[0]) hits.push({ at: i, fuzzy: false });
+    }
+    return hits.sort((a, b) => a.fuzzy - b.fuzzy);
+  }
+  function itemHit(src, T, hasNeg, used) {
+    for (const groups of compileItem(src)) {
+      if (hasNeg && !groups.some(g => g.neg || g.words.some(ph => ph.some(w => NEG.has(w))))) continue;
+      let fuzzy = false, keyAt = null, ok = true;
+      for (const g of groups) {
+        let hits = groupHits(g, T);
+        if (g.key) hits = hits.filter(x => !used.has(x.at));
+        if (!hits.length) { ok = false; break; }
+        if (g.key) keyAt = hits[0].at;
+        fuzzy = fuzzy || hits[0].fuzzy;
+      }
+      if (ok) return { fuzzy, keyAt };
+    }
+    return null;
+  }
+
+  function numberVerdict(rule, t) {
+    const n = normalize(t);
+    let nums = (n.match(/\b\d+\b/g) || []).map(Number);
+    /* tek başına söylenince sayı, bağlaç gibi yazılıyor */
+    if (!nums.length) {
+      const bare = n.replace(/\b(its|it is|is|about)\b/g, "").trim();
+      if (/^(to|too)( year(s)?)?$/.test(bare)) nums = [2];
+      if (/^(for|fore)( year(s)?)?$/.test(bare)) nums = [4];
+    }
+    if (rule.num === 435 && /\b(4|for) 35\b/.test(n)) nums = [435];
+    if (!nums.length || nums.some(x => x !== rule.num)) return false;
+    if (n.split(" ").some(w => NEG.has(w))) return false;
+    if (rule.unit === "year" && /\b(month|week|day|hour|decade)s?\b/.test(n)) return false;
+    return true;
+  }
+
+  /* Tek metin için hüküm: {count, need, fuzzy, opposite} */
+  function judge(rule, t) {
+    const need = rule.need || 1;
+    if (rule.num !== undefined) return { count: numberVerdict(rule, t) ? 1 : 0, need: 1, fuzzy: false };
+    const T = ruleTokens(t);
+    const norm = normalize(t);
+    const banned = (rule.no || "").split(" ").filter(Boolean).map(stem);
+    const blocked = T.some(w => banned.includes(w)) || (rule.rej && rule.rej.test(norm));
+    const hasNeg = T.some(w => NEG.has(w));
+    const used = new Set();
+    let count = 0, fuzzy = false, opposite = false;
+    for (const src of rule.items) {
+      const r = itemHit(src, T, hasNeg, used);
+      if (r) { count++; used.add(r.keyAt); fuzzy = fuzzy || r.fuzzy; }
+      else if (hasNeg && itemHit(src, T, false, used)) opposite = true;
+    }
+    if (blocked) return { count: 0, need, fuzzy: false, opposite: count > 0 };
+    return { count, need, fuzzy, opposite: opposite && count < need };
+  }
+
+  /* Kişiye göre değişen isimler: soyadı yeter; başkent ve uzun metin tam söylenir */
+  function nameRule(q, answers) {
+    return { items: answers.map(a => {
+      const w = normalize(a.replace(/\([^)]*\)/g, " ").replace(/,?\s+(jr|sr|ii|iii|iv)\.?$/i, "")).split(" ").filter(Boolean);
+      if (!w.length) return null;
+      if (q.pers === "capital" && w.length <= 5) return w.join("_");
+      if (w.length > 5) return w.filter(x => !STOPWORDS.has(x)).map(x => NEG.has(x) ? "!" : x).join(" ");
+      return w[w.length - 1];
+    }).filter(Boolean) };
+  }
+
   /**
-   * Esnek eşleştirme v2.
+   * transcripts: tarayıcının duyduğu seçenekler; answers: gösterilen cevaplar;
+   * q: soru (verilirse soru kuralı kullanılır, verilmezse telaffuz hedefi).
+   * Dönen: { match, tier: "tam"|"yakın"|null, best, heard, have, need, opposite }
+   */
+  function matchAnswer(transcripts, answers, q = null) {
+    if (!q) return matchLoose(transcripts, answers);
+    const list = (Array.isArray(transcripts) ? transcripts : [transcripts]).filter(Boolean);
+    const heard = list[0] || "";
+    const rule = q.pers ? nameRule(q, answers) : ACCEPT[q.id];
+    const need = (rule && rule.need) || 1;
+    const none = { match: false, tier: null, best: null, heard, have: 0, need, opposite: false };
+    if (!rule || !list.length || (rule.items && !rule.items.length)) return none;
+    let have = 0;
+    for (let i = 0; i < list.length; i++) {
+      const v = judge(rule, list[i]);
+      /* en güçlü duyum tersini söylüyorsa zayıf seçenekler onu kurtarmaz */
+      if (i === 0 && v.opposite) return { ...none, opposite: true };
+      if (v.count >= v.need)
+        return { match: true, tier: v.fuzzy ? "yakın" : "tam", best: { answer: closest(list[i], answers), score: 1 }, heard: list[i], have: v.count, need, opposite: false };
+      have = Math.max(have, v.count);
+    }
+    return { ...none, have };
+  }
+  /* Ekranda gösterilecek en yakın resmî cevap */
+  function closest(t, answers) {
+    const T = contentTokens(t);
+    let best = answers[0] || t, top = -1;
+    for (const a of answers) {
+      const A = contentTokens(a);
+      const s = A.length ? A.filter(w => T.includes(w)).length / A.length : 0;
+      if (s > top) { top = s; best = a; }
+    }
+    return best;
+  }
+
+  /**
+   * Tek hedefe benzerlik (telaffuz tekrarı; soru cevabı için KULLANILMAZ).
    * transcripts: STT alternatifleri (veya tek metin)
    * answers    : kabul edilen cevap metinleri
    * Dönen: { match, tier: "tam"|"yakın"|null, best: {answer, score}|null, heard }
@@ -273,7 +456,7 @@ const Speech = (() => {
    *    min(2, |cevap|) kelime eşleşti (alt küme kabulü) → kabul
    *  - herhangi bir eşleşme hata payıyla geldiyse hüküm "yakın"dır.
    */
-  function matchAnswer(transcripts, answers) {
+  function matchLoose(transcripts, answers) {
     const list = (Array.isArray(transcripts) ? transcripts : [transcripts]);
     const heard = list[0] || "";
     let best = null;
@@ -335,24 +518,63 @@ const Speech = (() => {
     return qOnly.length / T.length >= 0.7;
   }
 
-  /* Dikte karşılaştırması — kelime kelime fark listesi (İngilizce Testi) */
-  function compareDictation(expected, typed) {
-    const e = normalize(expected).split(" ").filter(Boolean);
-    const t = normalize(typed).split(" ").filter(Boolean);
-    const result = e.map((w, i) => ({ word: w, ok: t[i] === w }));
-    const correct = result.filter(r => r.ok).length;
-    return { words: result, extra: t.length - e.length, ratio: e.length ? correct / e.length : 0 };
+  /* ---------- okuma / yazma karşılaştırması ----------
+   * Dayanak: USCIS Scoring Guidelines (20 Ekim 2025). Küçük imla hatası ve
+   * anlamı bozmayan kısa kelime eksikliği sayılmaz; başka kelime ya da
+   * kısaltma sayılır. "Washington, D.C." resmî kelime listesindedir. */
+  const SHORT_WORDS = new Set(["the","a","an","of","to","in","on","for","and","we","is","are","do","does"]);
+  function plainWords(text) {
+    return foldNumbers(String(text || "").toLowerCase()
+      .replace(/[’']/g, "").replace(/\bd\.?\s?c\b\.?/g, "dc")
+      .replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean));
+  }
+  function findAbbreviation(typed) {
+    const m = String(typed || "").match(/\b(U\.\s?S\.?(\s?A\.?)?|USA?|u\.s\.?a?\.?|usa|N\.?Y\.?C?|NYC|Feb|Sept?|Oct|Nov|Pres|Wash|govt?|&)(?![a-z])/);
+    return m ? m[0].trim() : (/&/.test(typed || "") ? "&" : null);
+  }
+  function compareDictation(expected, typed, { spoken = false } = {}) {
+    const norm = spoken ? (x) => plainWords(x.replace(/\bU\.S\.?(?=\W|$)/g, "United States")) : plainWords;
+    const e = norm(expected), t = norm(typed);
+    /* sırayı koruyan en uzun ortak dizi: bir kelime eksik diye gerisi yanlış sayılmaz */
+    const same = (a, b) => a === b || (a.length >= 5 && lev(a, b, 1) <= 1 && !(/^\d/.test(a)));
+    const L = Array.from({ length: e.length + 1 }, () => new Array(t.length + 1).fill(0));
+    for (let i = e.length - 1; i >= 0; i--) for (let j = t.length - 1; j >= 0; j--)
+      L[i][j] = same(e[i], t[j]) ? 1 + L[i + 1][j + 1] : Math.max(L[i + 1][j], L[i][j + 1]);
+    const okAt = new Set(); let i = 0, j = 0;
+    while (i < e.length && j < t.length) {
+      if (same(e[i], t[j])) { okAt.add(i); i++; j++; }
+      else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+    }
+    const words = e.map((w, k) => ({ word: w, ok: okAt.has(k) }));
+    const correct = okAt.size;
+    const abbreviation = spoken ? null : findAbbreviation(typed);
+    const missingKey = words.some(w => !w.ok && !SHORT_WORDS.has(w.word));
+    const extraKey = t.length - correct - words.filter(w => !w.ok).length;
+    return { words, extra: t.length - e.length, ratio: e.length ? correct / e.length : 0, abbreviation,
+             pass: !!e.length && !missingKey && !abbreviation && extraKey <= 1 && correct / e.length >= 0.7 };
   }
 
   /* Telaffuz çalışması için heceleme yaklaşımı: kelimeyi sesli okunuşa
    * yardım edecek parçalara böl (kaba sessiz-sesli sınırları). */
+  const ONSET = /(?:th|sh|ch|ph|wh|st|sp|tr|pr|br|cr|dr|fr|gr|pl|bl|cl|fl|gl|sl|qu)$/;
   function syllabify(word) {
-    const m = word.toLowerCase().match(/[^aeiouy]*[aeiouy]+(?:[^aeiouy]*$)?/g);
-    return (m && m.length > 1) ? m.join("·").toUpperCase() : word.toUpperCase();
+    const w = word.toLowerCase(), runs = w.match(/[aeiouy]+|[^aeiouy]+/g) || [w];
+    const out = []; let cur = "";
+    runs.forEach((r, i) => {
+      const vowel = /[aeiouy]/.test(r), more = i < runs.length - 1;
+      if (vowel || !cur || !more) { cur += r; return; }
+      const keep = r.length < 2 ? 0 : ONSET.test(r) ? r.length - 2 : r.length - 1;   // sonraki heceye geçen kısım
+      out.push(cur + r.slice(0, keep)); cur = r.slice(keep);
+    });
+    out.push(cur);
+    /* sondaki sessiz e ayrı hece değildir: inde-pen-dence */
+    const last = out[out.length - 1];
+    if (out.length > 1 && /^[^aeiouy]+(e|es|ed)$/.test(last) && !/(le|[scgxz]es|[sc]hes|[td]ed)$/.test(last)) { out.pop(); out[out.length - 1] += last; }
+    return out.join("·").toUpperCase();
   }
 
   return { ttsAvailable, sttAvailable, micUsable, sttErrorMessage, hasVoice,
-           speak, speakSequence, stopSpeaking, isSpeaking, speakable,
+           speak, speakSequence, stopSpeaking, onStop, isSpeaking, speakable,
            listen, stopListening,
-           normalize, contentTokens, matchAnswer, looksLikeEcho, compareDictation, syllabify };
+           normalize, contentTokens, matchAnswer, matchLoose, looksLikeEcho, compareDictation, syllabify };
 })();

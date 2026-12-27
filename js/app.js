@@ -5,44 +5,99 @@
 
 const App = {
   settings: null,
+  wizard: null,          // sihirbaz cevapları (yalnız bu cihazda; yedeğe ancak istenirse girer)
   selfCheck: null,
   _cardCache: null,
 
   DEFAULT_SETTINGS: {
-    officials: { ...DEFAULT_OFFICIALS },
-    langMode: null,        // null = onboarding yapılmadı | "bilingual" | "en"
-    newPerDay: 12,
+    state: null,           // "TN" gibi; vali, senatör ve başkent buradan gelir
+    officialsEdited: {},   // kullanıcının elle yazdığı isimler
+    namesCheckedOn: null,
+    langMode: null,        // null = ilk açılış | "bilingual" | "en"
+    newPerDay: 5,
     autoTTS: true,
-    ttsRate: 0.72,     // İNGİLİZCE okuma hızı — memur temposu, öğrenen dostu (6 Tem)
-    ttsRateTr: 0.95,   // Türkçe anadil hızı — yavaşlatma gereksiz
+    ttsRate: 0.72,     // İngilizce BAŞLANGIÇ hızı; soru öğrenildikçe doğal hıza çıkar
+    ttsRateTr: 0.95,
+    officer: "surprise",   // surprise | f | m
+    listenOnly: true,      // sınavda soru yalnız duyulur, yazısı istenirse açılır
     realisticExam: true,   // 12 doğru / 9 yanlışta erken bitir
+    examList: "full",      // full = 128 soru | "65" = 65/20 kısa liste
+    nativeCivics: false,   // 50/20 ve 55/15: vatandaşlık soruları Türkçe
     theme: "auto",         // auto | light | dark
     apiKey: "",
-    coachModel: "claude-sonnet-4-6",
-    gradeHelpSeen: false   // not butonları açıklaması bir kez gösterilir
+    coachModel: "claude-sonnet-4-6"
   },
 
-  /* Bilingual mod aktif mi? (İspanyolca eklenince "es" de bilingual sayılır) */
-  isBilingual() { return this.settings.langMode && this.settings.langMode !== "en"; },
+  isBilingual() { return !!this.settings.langMode && this.settings.langMode !== "en"; },
   nativeLang()  { return this.isBilingual() ? "tr" : null; },
 
   async loadSettings() {
     const saved = await DB.getKV("settings");
-    this.settings = { ...this.DEFAULT_SETTINGS, ...(saved || {}) };
-    this.settings.officials = { ...DEFAULT_OFFICIALS, ...((saved && saved.officials) || {}) };
-    /* Tek seferlik geçiş (6 Tem): eski kurulumlarda EN hızı 0.92 kayıtlıydı —
-     * yeni yavaş varsayılana indir; kullanıcı sürgüden bilinçli değiştirirse dokunma */
-    if (saved && !saved.rateV2) {
-      this.settings.ttsRate = Math.min(this.settings.ttsRate, 0.72);
-      this.settings.rateV2 = true;
-      await DB.setKV("settings", this.settings);
-    }
-    return this.settings;
+    const s = this.settings = { ...this.DEFAULT_SETTINGS, ...(saved || {}) };
+    let changed = false;
+    if (saved && !saved.rateV2) { s.ttsRate = Math.min(s.ttsRate, 0.72); s.rateV2 = true; changed = true; }
+    if (saved && !saved.v18) { this.upgradeSettingsV18(s, saved); changed = true; }
+    if (!saved) { s.rateV2 = s.v18 = true; }
+    this.refreshOfficials();
+    if (changed) await DB.setKV("settings", s);
+    this.wizard = await DB.getKV("wizard");
+    SRS.setInterview(this.interviewDay());
+    return s;
   },
 
-  /* Dile göre okuma hızı — TÜM sesli okuma çağrıları bunu kullanmalı */
-  rateFor(lang) {
-    return lang === "tr" ? this.settings.ttsRateTr : this.settings.ttsRate;
+  /* v17 → v18, bir kez. Eski varsayılan (günde 12) 5 olur; kullanıcı kendi
+   * sayısını seçmişse dokunulmaz. Kayıtlı isimlerden bugünkü listeyle aynı
+   * olanlar listeye bağlanır (liste yenilenince onlar da yenilenir), farklı
+   * olanlar "elle yazılmış" sayılır ve korunur. */
+  upgradeSettingsV18(s, saved) {
+    if (saved.newPerDay === 12) s.newPerDay = 5;
+    const old = saved.officials || {};
+    const row = STATES.find(x => old.capital && x[2].toLowerCase() === old.capital.trim().toLowerCase());
+    s.state = saved.state || (row ? row[0] : null);
+    const base = officialsFor(s.state), edited = {};
+    for (const k of OFFICIAL_KEYS) if (old[k] && old[k] !== base[k]) edited[k] = old[k];
+    s.officialsEdited = edited;
+    s.v18 = true;
+  },
+
+  refreshOfficials() {
+    const s = this.settings, out = officialsFor(s.state);
+    for (const k of OFFICIAL_KEYS) if (s.officialsEdited && s.officialsEdited[k]) out[k] = s.officialsEdited[k];
+    s.officials = out;
+  },
+  async setState(code) {
+    const s = this.settings;
+    if (s.state !== code) for (const k of ["governor", "senator1", "senator2", "capital"]) delete s.officialsEdited[k];
+    s.state = code || null;
+    this.refreshOfficials();
+    await this.saveSettings();
+  },
+  async setOfficial(key, value) {
+    const s = this.settings, v = value.trim();
+    if (!v || v === officialsFor(s.state)[key]) delete s.officialsEdited[key]; else s.officialsEdited[key] = v;
+    this.refreshOfficials();
+    await this.saveSettings();
+  },
+
+  interviewDay() { const w = this.wizard; return (w && w.filed === "date" && Day.parse(w.interview)) ? w.interview : null; },
+  async saveWizard(answers) {
+    this.wizard = answers;
+    await DB.setKV("wizard", answers);
+    SRS.setInterview(this.interviewDay());
+  },
+  async plan() {
+    const w = this.wizard || {}, cards = await this.cards();
+    const left = this.pool().filter(q => cards.get(q.id).state === "new").length;
+    const elig = Plan.eligibility(w);
+    return { elig, sched: Plan.schedule(w, elig, left), left };
+  },
+
+  /* Dile göre okuma hızı */
+  rateFor(lang) { return lang === "tr" ? this.settings.ttsRateTr : this.settings.ttsRate; },
+  /* Soru öğrenildikçe memur doğal hıza yaklaşır (stage 0 → ayar, 4+ → 1.0) */
+  rateForCard(card) {
+    const base = this.settings.ttsRate, st = card && card.state === "review" ? card.stage : 0;
+    return base >= 1 ? base : Math.min(1, base + (1 - base) * Math.min(1, st / 4));
   },
 
   async saveSettings() {
@@ -57,134 +112,119 @@ const App = {
     else root.setAttribute("data-theme", t);
   },
 
+  /* ---------- soru havuzu ---------- */
+  answersOf(q) { return effectiveAnswers(q, this.settings.officials); },
+  hasAnswer(q) { return this.answersOf(q).length > 0; },   // eyalet/temsilci girilmemişse false
+  inList(q) { return this.settings.examList === "65" ? q.star : true; },
+  pool() { return QUESTIONS.filter(q => this.inList(q) && this.hasAnswer(q)); },
+  missingNames() { return QUESTIONS.filter(q => this.inList(q) && !this.hasAnswer(q)); },
+  examRules() { return this.settings.examList === "65" ? { ask: 10, pass: 6, fail: 5 } : { ask: 20, pass: 12, fail: 9 }; },
+
   /* ---------- kartlar ---------- */
   async cards() {
     if (this._cardCache) return this._cardCache;
     const rows = await DB.getAllCards();
-    const map = new Map(rows.map(c => [c.id, c]));
+    const old = rows.filter(c => c.stage === undefined).map(c => SRS.convertOld(c));
+    if (old.length) await DB.putCards(old);             // eski düzenin kartları bir kez çevrilir
+    const fixed = new Map(old.map(c => [c.id, c]));
+    const map = new Map(rows.map(c => [c.id, fixed.get(c.id) || c]));
     for (const q of QUESTIONS) if (!map.has(q.id)) map.set(q.id, SRS.newCard(q.id));
     this._cardCache = map;
     return map;
   },
 
-  /* enMode: cevap salt İngilizce bağlamda verildi (mühür testi, deneme sınavı,
-   * EN-only dil modu). Successive relearning günlüğünü yalnız o zaman işler.
-   * learned bayrağı ("bu soruyu öğrendim"): kartı ÇALIŞMA rotasyonundan
-   * çıkarır; blok testi/sınav sormaya devam eder ve YANLIŞ cevap bayrağı
-   * silip kartı çalışmaya geri döndürür (Erkan kuralı, 5 Tem). */
-  async gradeCard(id, g, { enMode = false, learned = null } = {}) {
-    const map = await this.cards();
-    const updated = SRS.grade(map.get(id) || SRS.newCard(id), g);
-    if (enMode && g >= 2) {
-      const today = new Date().toISOString().slice(0, 10);
-      const days = new Set(updated.enCorrectDays || []);
-      days.add(today);
-      updated.enCorrectDays = [...days].sort();
-    }
-    if (g === 0) updated.learned = false;          // testte yanlış → çalışmaya geri
-    if (learned === true) updated.learned = true;  // kullanıcı "öğrendim" dedi
+  /* ok: doğru mu. spoken: sesle ve sınav dilinde mi söylendi
+   * ("biliyorsun" yalnız bununla sayılır). */
+  /* exam: hiç öğretilmemiş soru denemede çıktıysa günlük yeni hakkını yemez;
+   * yanlışsa "yeni" kalır ve ilk öğretilecekler arasına girer. */
+  async gradeCard(id, ok, { spoken = false, exam = false } = {}) {
+    const map = await this.cards(), card = map.get(id) || SRS.newCard(id);
+    const untaught = exam && card.state === "new";
+    const updated = untaught && !ok ? { ...card, missed: true }
+      : { ...SRS.grade(card, ok, { spoken }), ...(untaught ? { viaExam: true } : {}) };
     map.set(id, updated);
     await DB.putCard(updated);
     await DB.markToday();
     return updated;
   },
+  /* Kulaklıktaki "zor" düğmesi */
+  async markHard(id) {
+    const map = await this.cards(), c = SRS.markHard(map.get(id));
+    map.set(id, c); await DB.putCard(c);
+    await this.logAttempt({ qid: id, mode: "listen", verdict: "zor" });
+  },
 
-  /* Cevap denemesi kaydı — cihazda kalır; zorluk analizi ham verisi */
-  async logAttempt({ qid, mode, heard = null, expected = null, verdict, ms = null }) {
+  /* Cevap denemesi kaydı, cihazda kalır */
+  async logAttempt({ qid, mode, heard = null, expected = null, verdict, ms = null, why = null }) {
     try {
-      await DB.addAttempt({
-        qid, mode, heard, expected, verdict, ms,
-        lang: this.settings.langMode || "?", ts: Date.now()
-      });
+      await DB.addAttempt({ qid, mode, heard, expected, verdict, ms, why, lang: this.settings.langMode || "?", ts: Date.now() });
     } catch (_) { /* günlük tutulamazsa akış bozulmaz */ }
   },
 
   invalidateCards() { this._cardCache = null; },
 
-  /* ---------- günlük plan ---------- */
+  /* ---------- günün durumu ---------- */
   async planStats() {
     const map = await this.cards();
-    const now = Date.now();
-    let due = 0, learning = 0, newCount = 0, mature = 0, young = 0, seen = 0, masteredTotal = 0, learnedCount = 0;
-    for (const c of map.values()) {
+    const now = Date.now(), todayStart = Day.start().getTime();
+    let due = 0, learning = 0, newCount = 0, seen = 0, masteredTotal = 0, introducedToday = 0;
+    const pool = this.pool();
+    for (const q of pool) {
+      const c = map.get(q.id);
       if (SRS.isMastered(c)) masteredTotal++;
-      if (c.learned) learnedCount++;
       if (c.state === "new") { newCount++; continue; }
       seen++;
-      if (SRS.isDue(c, now) && !c.learned) due++;
+      if (c.introduced >= todayStart && !c.viaExam) introducedToday++;
+      if (SRS.isDue(c, now)) due++;
       if (c.state === "learning") learning++;
-      else if (c.interval >= SRS.MATURE_DAYS) mature++;
-      else young++;
     }
-    const newToday = Math.min(this.settings.newPerDay, newCount);
-    // Öngörülen hazırlık: kalan yeni kartlar / günlük yeni + olgunlaşma tamponu
-    const daysForNew = Math.ceil(newCount / Math.max(1, this.settings.newPerDay));
-    const readinessDays = daysForNew + 14; // 2 hafta pekiştirme tamponu
-    const readinessDate = new Date(now + readinessDays * 86400000);
-    return { due, learning, newCount, newToday, mature, young, seen, masteredTotal, learnedCount, total: QUESTIONS.length, readinessDate, readinessDays };
+    const newToday = Math.max(0, Math.min(this.settings.newPerDay - introducedToday, newCount));
+    return { due, learning, newCount, newToday, introducedToday, seen, masteredTotal, total: pool.length };
   },
 
   async streak() {
-    const days = (await DB.getAllDays()).map(d => d.date).sort();
-    if (!days.length) return 0;
-    const set = new Set(days);
-    const today = new Date();
-    const key = (d) => d.toISOString().slice(0, 10);
-    let streak = 0;
-    const cursor = new Date(today);
-    // bugün çalışılmadıysa dünden saymaya başla
-    if (!set.has(key(cursor))) cursor.setDate(cursor.getDate() - 1);
-    while (set.has(key(cursor))) {
-      streak++;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    return streak;
+    const set = new Set((await DB.getAllDays()).map(d => d.date));
+    let k = Day.key(), n = 0;
+    if (!set.has(k)) k = Day.addDays(k, -1);      // bugün çalışılmadıysa dünden saymaya başla
+    while (set.has(k)) { n++; k = Day.addDays(k, -1); }
+    return n;
+  },
+
+  shuffle(list) {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
   },
 
   /* ---------- çalışma kuyrukları ----------
-   * İKİ AYRI FAZ (5 Tem — "10./14. soru karmaşası"nın çözümü):
-   *   teach : bugünün yeni kartları (yalnız aktif gruptan), grubun
-   *           hikâye sırasıyla — önce ÖĞRETİLİR.
-   *   review: tekrarı gelen kartlar (kilidi açık tüm bloklardan) — ÖĞRET
-   *           fazı bitince, net bir geçiş ekranının ardından TEST edilir.
-   *           Bugün öğretilenler de oturum sonunda bu faza eklenir.
-   * "Öğrendim" işaretli kartlar çalışma rotasyonuna girmez (blok testi ve
-   * sınav sormaya devam eder; yanlışta bayrak düşer). */
-  async buildStudyQueues({ blockId = null } = {}) {
-    const map = await this.cards();
-    const now = Date.now();
-    const states = await Blocks.getAllStates();
-    const unlockedIds = new Set(BLOCKS.filter(b => states.get(b.id).status !== "locked").flatMap(b => b.ids));
-    const block = blockId ? Blocks.byId(blockId) : await Blocks.current();
-    const newPool = block ? block.ids : [];
+   *   teach : bugün öğretilecek yeni sorular (önerilen konu sırasıyla)
+   *   review: günü gelenler; dün akşam öğrenilenler başta, gerisi karışık
+   * extra: günlük sayı dolsa da kullanıcı isterse bir tur daha. */
+  async buildStudyQueues({ blockId = null, extra = false } = {}) {
+    const map = await this.cards(), now = Date.now();
+    const pool = this.pool();
+    const { newToday } = await this.planStats();
+    const { sched } = await this.plan();
+    const block = blockId ? Blocks.byId(blockId) : null;
+    const order = (block ? [block] : BLOCKS).flatMap(b => b.ids);
+    let fresh = pool.filter(q => order.includes(q.id) && map.get(q.id).state === "new")
+      .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    if (sched.easyFirst && !block) fresh = FREQ.orderNew(fresh);
+    const missed = q => map.get(q.id).missed;                       // denemede bilinemeyenler önce
+    fresh = [...fresh.filter(missed), ...fresh.filter(q => !missed(q))];
+    const teach = fresh.slice(0, extra ? this.settings.newPerDay : newToday);
 
-    const review = QUESTIONS.filter(q => {
-      const c = map.get(q.id);
-      /* daha önce görülen kart, grubu henüz kilitliyken de tekrara gelir */
-      return (unlockedIds.has(q.id) || c.seen > 0) && !c.learned && SRS.isDue(c, now);
-    });
-    for (let i = review.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [review[i], review[j]] = [review[j], review[i]];
-    }
-
-    const newCandidates = QUESTIONS.filter(q => {
-      const c = map.get(q.id);
-      return newPool.includes(q.id) && c.state === "new" && !c.learned;
-    });
-    /* grubun hikâye sırası (BLOCKS.ids) */
-    const teach = newCandidates.sort((a, b) => newPool.indexOf(a.id) - newPool.indexOf(b.id))
-      .slice(0, this.settings.newPerDay);
-
-    return { teach, review };
+    const yesterday = Day.start().getTime() - 36 * 3600e3;
+    const due = this.shuffle(pool.filter(q => SRS.isDue(map.get(q.id), now)));
+    const recent = q => map.get(q.id).introduced >= yesterday;
+    return { teach, review: [...due.filter(recent), ...due.filter(q => !recent(q))] };
   },
 
-  /* ---------- sınav soru seçimi (zayıflık + yıldız ağırlıklı) ---------- */
-  async pickExamQuestions(n = 20) {
+  /* ---------- sınav soru seçimi (zayıflık + yıldız ağırlıklı; Erkan'ın kararı) ---------- */
+  async pickExamQuestions(n = this.examRules().ask) {
     const map = await this.cards();
-    const weighted = QUESTIONS.map(q => {
-      const c = map.get(q.id);
-      let w = 1 + SRS.weaknessScore(c);
+    const weighted = this.pool().map(q => {
+      let w = 1 + SRS.weaknessScore(map.get(q.id));
       if (q.star) w += 1;               // ★ = resmî 65/20 listesi; gerçek sınavda daha sık çıktığına dair kanıt YOK
       return { q, w };
     });
@@ -201,6 +241,21 @@ const App = {
     return picked;
   },
 
+  /* Tarayıcıdan "bu kaydı kendiliğinden silme" izni ister */
+  async keepData() {
+    try {
+      if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
+    } catch (_) { /* desteklenmiyorsa haftalık yedek hatırlatması kalır */ }
+  },
+  async backupDue() {
+    const { seen } = await this.planStats();
+    if (!seen) return false;
+    const last = await DB.getKV("lastBackup");
+    if (last) return Day.diff(last, Day.key()) >= 7;
+    const days = (await DB.getAllDays()).map(d => d.date).sort();
+    return days.length > 0 && Day.diff(days[0], Day.key()) >= 7;
+  },
+
   /* ---------- önyükleme ---------- */
   async boot() {
     await this.loadSettings();
@@ -209,7 +264,7 @@ const App = {
 
     /* Yetkilendirme: son bilineni yükle → checkout dönüşü varsa işle →
      * arka planda backend doğrulaması (çevrimdışıysa grace penceresi korur) */
-    if (typeof Entitlements !== "undefined") {
+    if (PAYMENTS_ON) {
       await Entitlements.load();
       if (typeof Payments !== "undefined") {
         try { await Payments.handleReturn(); } catch (_) {}
@@ -223,7 +278,10 @@ const App = {
     }
 
     UI.register("/home", HomeView);
-    UI.register("/welcome", WelcomeView);
+    UI.register("/welcome", WizardView);
+    UI.register("/listen", ListenView);
+    UI.register("/voice", VoiceView);
+    UI.register("/form", FormView);
     UI.register("/study", StudyView);
     UI.register("/block", BlockView);
     UI.register("/blocktest", BlockTestView);
@@ -232,10 +290,10 @@ const App = {
     UI.register("/interview", InterviewView);
     UI.register("/progress", ProgressView);
     UI.register("/settings", SettingsView);
-    if (typeof PaywallView !== "undefined") UI.register("/paywall", PaywallView);
-    if (typeof BillingView !== "undefined") UI.register("/billing", BillingView);
+    if (PAYMENTS_ON) { UI.register("/paywall", PaywallView); UI.register("/billing", BillingView); }
+    else document.querySelectorAll('[data-route="/billing"]').forEach(x => x.remove());
 
-    /* İlk açılış: dil modu seçilmeden ana akışa girilmez */
+    /* İlk açılış: sihirbaz. Eski kullanıcı zorlanmaz; ana sayfada kart görür. */
     if (!this.settings.langMode && location.hash !== "#/welcome") {
       location.hash = "#/welcome";
     }
@@ -252,6 +310,8 @@ const App = {
       item.addEventListener("click", () => { UI.closeSheet(); UI.navigate(item.getAttribute("data-route")); });
     });
 
+    UI.installKeys();
+    this.keepData();
     window.addEventListener("hashchange", UI.renderRoute);
     await UI.renderRoute();
 

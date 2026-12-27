@@ -66,7 +66,7 @@ const Coach = (() => {
     };
 
     const prompt =
-`Sen bir ABD vatandaşlık sınavı koçusun (2025 USCIS civics test: 128 soruluk havuz, mülakatta 20 soru, 12 doğru = geçer, test SÖZLÜ ve İNGİLİZCE). Öğrenci Türkçe konuşuyor, Chattanooga, Tennessee'de yaşıyor. Uygulamada 12 konu var: her konu önce (varsa Türkçe destekli) konu sınavı, sonra yalnız İngilizce sınavla (%85 eşik) tamamlanır — çünkü gerçek mülakatta memur İngilizce sorar ve tekrar hakkı sınırlıdır.
+`Sen bir ABD vatandaşlık sınavı koçusun (2025 USCIS civics test: 128 soruluk havuz, mülakatta 20 soru, 12 doğru = geçer, test SÖZLÜ ve İNGİLİZCE). Öğrenci Türkçe konuşuyor. Uygulamada 12 konu var: her konu önce (varsa Türkçe destekli) konu sınavı, sonra yalnız İngilizce sınavla (%85 eşik) tamamlanır — çünkü gerçek mülakatta memur İngilizce sorar ve tekrar hakkı sınırlıdır.
 
 Öğrencinin durumu:
 ${JSON.stringify(summary, null, 2)}

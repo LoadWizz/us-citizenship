@@ -54,6 +54,8 @@ const UI = (() => {
   async function renderRoute() {
     const path = (location.hash || "#/home").slice(1);
     const view = routes[path] || routes["/home"];
+    const leaving = routes[currentRoute];
+    if (leaving && leaving.leave) leaving.leave();        // ses, kayıt, ekran kilidi kapansın
     currentRoute = path;
     Speech.stopSpeaking();
     Speech.stopListening();
@@ -63,7 +65,7 @@ const UI = (() => {
     document.querySelectorAll(".navbtn").forEach(b => {
       const r = b.getAttribute("data-route");
       const isMore = r === "more";
-      const moreRoutes = ["/english", "/interview", "/settings", "/billing", "/paywall"];
+      const moreRoutes = ["/english", "/interview", "/form", "/settings", "/billing", "/paywall"];
       b.classList.toggle("active", r === path || (isMore && moreRoutes.includes(path)));
     });
     closeSheet();
@@ -140,6 +142,21 @@ const UI = (() => {
       q.note ? h("div", { class: "anote muted small" }, "ℹ️ " + q.note) : null);
   }
 
+  /* Bilgisayar kısayolları: görünen düğme data-key ile eşleşir.
+   * Enter = ana düğme, R = tekrar dinle, M = mikrofon, G = cevabı göster, 1/2 = işaretle */
+  function installKeys() {
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const tag = (document.activeElement || {}).tagName;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      if (e.key === "Enter" && tag === "BUTTON") return;   // odaktaki düğme kendi çalışır
+      const key = e.key.toLowerCase();
+      const btn = [...document.querySelectorAll(`[data-key="${CSS.escape(key)}"]`)]
+        .filter(b => b.offsetParent !== null && !b.disabled).pop();
+      if (btn) { e.preventDefault(); btn.click(); }
+    });
+  }
+
   /* Hayalet dokunuş koruması: yeni çizilen aksiyon alanını kısa süre kilitle.
    * Bir önceki ekranda aynı noktaya denk gelen dokunuşun ikinci yarısının
    * yeni butonu tetiklemesini engeller. */
@@ -150,5 +167,5 @@ const UI = (() => {
     return el;
   }
 
-  return { h, esc, toast, register, navigate, renderRoute, openSheet, closeSheet, dynBadge, starBadge, catBadge, progressRing, fmtDate, tapGuard, answerCard };
+  return { h, esc, toast, register, navigate, renderRoute, openSheet, closeSheet, dynBadge, starBadge, catBadge, progressRing, fmtDate, tapGuard, answerCard, installKeys };
 })();

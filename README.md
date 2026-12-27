@@ -53,7 +53,7 @@ Sonra tarayıcıda: **http://localhost:8000**
 
 - **128 resmi soru** birebir PDF'ten; ★ **yıldızlı 20 soru** (resmî 65/20 listesi; daha sık çıktığı anlamına gelmez) etiketli
 - **Dinamik sorular** (23, 29, 30, 38, 39, 57, 61, 62) uyarı rozetli; Başkan/Vali/Senatör/Temsilci
-  isimleri **Ayarlar'dan düzenlenebilir** (Tennessee/Chattanooga ön dolu, kalıcı gerçek değil)
+  isimleri **Ayarlar'dan düzenlenebilir** (eyalet seçilince dolar, kalıcı gerçek değil)
 - **Aralıklı tekrar (SM-2)**: Tekrar/Zor/İyi/Kolay notlaması, kart başına aralık/kolaylık, IndexedDB'de kalıcı
 - **Aktif hatırlama + sözlü simülasyon**: soru TTS ile okunur (memur sesi), 🎤 ile sesli cevap +
   USCIS-tarzı esnek eşleştirme; API yoksa dokun-göster akışı
